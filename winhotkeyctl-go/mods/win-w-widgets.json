@@ -1,0 +1,16 @@
+{
+    "id":  "win-w-widgets",
+    "name":  "Win+W · 小组件",
+    "desc":  "弹出桌面小组件（任务栏左侧）",
+    "risk":  "low",
+    "restart":  "explorer",
+    "docs":  [
+                 "https://www.ghacks.net/2015/03/22/how-to-disable-specific-global-hotkeys-in-windows/"
+             ],
+    "ops":  [
+                {
+                    "kind":  "hotkeyChar",
+                    "char":  "W"
+                }
+            ]
+}

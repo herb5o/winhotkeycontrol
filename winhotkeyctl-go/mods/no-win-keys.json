@@ -1,0 +1,19 @@
+{
+    "id":  "no-win-keys",
+    "name":  "NoWinKeys · 禁用所有 Win 组合键",
+    "desc":  "禁用所有 Win 组合键（NoWinKeys=1）。使所有 Win+字母 快捷键失效，同时会覆盖下面其他单项 Win 键的设置",
+    "risk":  "high",
+    "restart":  "logon",
+    "docs":  [
+                 "https://www.geoffchappell.com/notes/windows/shell/explorer/globalhotkeys.htm"
+             ],
+    "ops":  [
+                {
+                    "kind":  "value",
+                    "path":  "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Policies\\Explorer",
+                    "name":  "NoWinKeys",
+                    "type":  "DWord",
+                    "data":  1
+                }
+            ]
+}

@@ -1,0 +1,22 @@
+# 本地运行状态与日志
+.state/
+report.html
+*.log
+*.tmp
+
+# 构建产物与依赖
+releases/
+winhotkeyctl-go/.tools/
+winhotkeyctl-go/build/bin/
+winhotkeyctl-go/build/windows/*.syso
+winhotkeyctl-go/*.syso
+winhotkeyctl-go/frontend/node_modules/
+winhotkeyctl-go/frontend/wailsjs/
+winhotkeyctl-go/frontend/package.json.md5
+winhotkeyctl-go/frontend/dist/*
+!winhotkeyctl-go/frontend/dist/.gitkeep
+
+# 系统临时文件
+Thumbs.db
+desktop.ini
+.DS_Store

@@ -1,0 +1,19 @@
+{
+    "id":  "win-v-clipboard",
+    "name":  "Win+V · 剪贴板历史",
+    "desc":  "禁用系统的「剪贴板历史记录」功能（EnableClipboardHistory=0），使 Win+V 失效",
+    "risk":  "medium",
+    "restart":  "logon",
+    "docs":  [
+                 "https://www.tenforums.com/tutorials/38324-enable-disable-clipboard-history-windows-10-a.html"
+             ],
+    "ops":  [
+                {
+                    "kind":  "value",
+                    "path":  "HKCU\\Software\\Microsoft\\Clipboard",
+                    "name":  "EnableClipboardHistory",
+                    "type":  "DWord",
+                    "data":  0
+                }
+            ]
+}

@@ -1,0 +1,16 @@
+{
+    "id":  "win-n-notification",
+    "name":  "Win+N · 通知与日历",
+    "desc":  "弹出右下角通知中心",
+    "risk":  "low",
+    "restart":  "explorer",
+    "docs":  [
+                 "https://www.ghacks.net/2015/03/22/how-to-disable-specific-global-hotkeys-in-windows/"
+             ],
+    "ops":  [
+                {
+                    "kind":  "hotkeyChar",
+                    "char":  "N"
+                }
+            ]
+}

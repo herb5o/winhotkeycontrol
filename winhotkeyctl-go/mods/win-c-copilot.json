@@ -1,0 +1,23 @@
+{
+    "id":  "win-c-copilot",
+    "name":  "Win+C · Copilot",
+    "desc":  "禁用 Windows Copilot（TurnOffWindowsCopilot=1），使Win+C失效",
+    "risk":  "low",
+    "restart":  "explorer",
+    "docs":  [
+                 "https://getrff.com/admx/WindowsCopilot/TurnOffWindowsCopilot/"
+             ],
+    "ops":  [
+                {
+                    "kind":  "hotkeyChar",
+                    "char":  "C"
+                },
+                {
+                    "kind":  "value",
+                    "path":  "HKCU\\SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsCopilot",
+                    "name":  "TurnOffWindowsCopilot",
+                    "type":  "DWord",
+                    "data":  1
+                }
+            ]
+}

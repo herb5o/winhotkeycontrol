@@ -1,0 +1,19 @@
+{
+    "id":  "win-l-lock",
+    "name":  "Win+L · 锁屏",
+    "desc":  "禁用系统的「锁屏」功能（DisableLockWorkstation=1），开始菜单里的「锁定」按钮也会一起消失",
+    "risk":  "high",
+    "restart":  "logon",
+    "docs":  [
+                 "https://superuser.com/questions/1136541/how-to-disable-the-win-l-key"
+             ],
+    "ops":  [
+                {
+                    "kind":  "value",
+                    "path":  "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Policies\\System",
+                    "name":  "DisableLockWorkstation",
+                    "type":  "DWord",
+                    "data":  1
+                }
+            ]
+}

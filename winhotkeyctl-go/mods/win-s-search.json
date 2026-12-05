@@ -1,0 +1,17 @@
+{
+    "id":  "win-s-search",
+    "name":  "Win+S · 系统搜索",
+    "desc":  "弹出 Windows 搜索栏",
+    "risk":  "low",
+    "restart":  "explorer",
+    "docs":  [
+                 "https://www.ghacks.net/2015/03/22/how-to-disable-specific-global-hotkeys-in-windows/",
+                 "https://superuser.com/questions/1755857/disable-specific-win-shortcuts-without-additional-software-windows-10"
+             ],
+    "ops":  [
+                {
+                    "kind":  "hotkeyChar",
+                    "char":  "S"
+                }
+            ]
+}

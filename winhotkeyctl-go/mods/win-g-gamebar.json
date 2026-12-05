@@ -1,0 +1,19 @@
+{
+    "id":  "win-g-gamebar",
+    "name":  "Win+G · Xbox Game Bar",
+    "desc":  "禁用 Xbox Game Bar 功能（AllowGameBar=0），Win+G 和游戏内浮层、录屏面板会一并失效",
+    "risk":  "low",
+    "restart":  "logon",
+    "docs":  [
+                 "https://www.windowscentral.com/how-disable-and-remove-game-bar-windows-10-creators-update"
+             ],
+    "ops":  [
+                {
+                    "kind":  "value",
+                    "path":  "HKCU\\Software\\Microsoft\\GameBar",
+                    "name":  "AllowGameBar",
+                    "type":  "DWord",
+                    "data":  0
+                }
+            ]
+}

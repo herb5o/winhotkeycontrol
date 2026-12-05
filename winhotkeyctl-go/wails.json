@@ -1,0 +1,14 @@
+{
+  "$schema": "https://wails.io/schemas/config.v2.json",
+  "name": "winhotkeyctl",
+  "outputfilename": "winhotkeyctl",
+  "frontend:install": "npm ci",
+  "frontend:build": "npm run build",
+  "frontend:dev:watcher": "npm run dev",
+  "frontend:dev:serverUrl": "auto",
+  "info": {
+    "productName": "winhotkeyctl",
+    "productVersion": "0.1.0",
+    "comments": "Windows hotkey configuration tool"
+  }
+}

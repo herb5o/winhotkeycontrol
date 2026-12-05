@@ -1,0 +1,16 @@
+{
+    "id":  "win-e-explorer",
+    "name":  "Win+E · 文件资源管理器",
+    "desc":  "打开文件资源管理器",
+    "risk":  "medium",
+    "restart":  "explorer",
+    "docs":  [
+                 "https://www.ghacks.net/2015/03/22/how-to-disable-specific-global-hotkeys-in-windows/"
+             ],
+    "ops":  [
+                {
+                    "kind":  "hotkeyChar",
+                    "char":  "E"
+                }
+            ]
+}

@@ -1,0 +1,16 @@
+{
+    "id":  "win-p-project",
+    "name":  "Win+P · 投影与分屏模式",
+    "desc":  "弹出「仅电脑屏幕 / 复制 / 扩展」切换面板",
+    "risk":  "high",
+    "restart":  "explorer",
+    "docs":  [
+                 "https://www.ghacks.net/2015/03/22/how-to-disable-specific-global-hotkeys-in-windows/"
+             ],
+    "ops":  [
+                {
+                    "kind":  "hotkeyChar",
+                    "char":  "P"
+                }
+            ]
+}

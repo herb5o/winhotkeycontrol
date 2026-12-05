@@ -1,0 +1,16 @@
+{
+    "id":  "win-x-quicklink",
+    "name":  "Win+X · 开始右键菜单",
+    "desc":  "弹出系统高级快捷菜单（等效右键「开始」）",
+    "risk":  "high",
+    "restart":  "explorer",
+    "docs":  [
+                 "https://www.ghacks.net/2015/03/22/how-to-disable-specific-global-hotkeys-in-windows/"
+             ],
+    "ops":  [
+                {
+                    "kind":  "hotkeyChar",
+                    "char":  "X"
+                }
+            ]
+}
