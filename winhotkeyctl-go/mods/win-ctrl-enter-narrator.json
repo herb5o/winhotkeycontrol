@@ -1,0 +1,19 @@
+{
+    "id": "win-ctrl-enter-narrator",
+    "name": "Win+Ctrl+Enter · 讲述人快捷键",
+    "desc": "禁用按 Win+Ctrl+Enter 启动「讲述人」屏幕朗读器的快捷键触发（WinEnterLaunchEnabled=0），系统设置中仍可手动开启",
+    "risk": "low",
+    "restart": "none",
+    "docs": [
+        "https://www.elevenforum.com/t/enable-or-disable-narrator-shortcut-key-in-windows-11.5335/"
+    ],
+    "ops": [
+        {
+            "kind": "value",
+            "path": "HKCU\\Software\\Microsoft\\Narrator\\NoRoam",
+            "name": "WinEnterLaunchEnabled",
+            "type": "DWord",
+            "data": 0
+        }
+    ]
+}

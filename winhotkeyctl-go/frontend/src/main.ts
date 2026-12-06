@@ -594,8 +594,7 @@ function renderModList() {
     const keycap = el('span', `keycap ${it.liveStatus === 'blocked' ? 'is-on' : ''}`, it.keyLabel)
 
     const text = el('div', 'mod-row-text')
-    const titleSpan = el('span', 'mod-row-title')
-    appendHighlightedKeywords(titleSpan, it.title, it.policy, currentLang)
+    const titleSpan = el('span', 'mod-row-title', it.title)
     text.append(titleSpan, el('span', 'mod-row-id', it.mod ? it.mod.id : it.keyLabel))
 
     const statusPill = el('span', `pill ${disp.pillClass}`, disp.text)

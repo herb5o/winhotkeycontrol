@@ -1,0 +1,19 @@
+{
+    "id": "win-office-key",
+    "name": "Win+Office · Office 组合键",
+    "desc": "禁用 Win+Ctrl+Shift+Alt 弹出 Microsoft 365 / Office 页面（将 ms-officeapp 协议默认命令改为 rundll32），所有通过 ms-officeapp: 协议跳转的入口也会一并失效",
+    "risk": "medium",
+    "restart": "none",
+    "docs": [
+        "https://superuser.com/questions/1457978/how-to-disable-the-office-key-shortcut-on-windows-10"
+    ],
+    "ops": [
+        {
+            "kind": "value",
+            "path": "HKCU\\Software\\Classes\\ms-officeapp\\Shell\\Open\\Command",
+            "name": "",
+            "type": "String",
+            "data": "rundll32"
+        }
+    ]
+}

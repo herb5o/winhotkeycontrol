@@ -11,11 +11,11 @@ import (
 
 func TestAllBuiltinMods(t *testing.T) {
 	entries, err := mods.FS.ReadDir(".")
-	if err != nil || len(entries) != 18 {
+	if err != nil || len(entries) != 32 {
 		t.Fatalf("embedded files = %d, err = %v", len(entries), err)
 	}
 	all, err := Load("")
-	if err != nil || len(all) != 18 {
+	if err != nil || len(all) != 32 {
 		t.Fatalf("embedded mods = %d, err = %v", len(all), err)
 	}
 }
@@ -36,7 +36,7 @@ func TestExternalOverrideAndValidation(t *testing.T) {
 			t.Fatalf("not overridden: %+v", m)
 		}
 	}
-	if len(all) != 18 {
+	if len(all) != 32 {
 		t.Fatalf("overlay expanded catalog: %d", len(all))
 	}
 	for _, invalid := range []string{

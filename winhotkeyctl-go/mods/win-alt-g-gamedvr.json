@@ -1,0 +1,33 @@
+{
+    "id": "win-alt-g-gamedvr",
+    "name": "Win+Alt+G/R · 游戏录屏 (GameDVR)",
+    "desc": "禁用 Windows 游戏录屏与后台录制功能（AppCaptureEnabled=0, GameDVR_Enabled=0），Win+Alt+G 与 Win+Alt+R 录屏快捷键会一并失效",
+    "risk": "low",
+    "restart": "logon",
+    "docs": [
+        "https://www.top-password.com/blog/disable-game-dvr-in-windows-10/"
+    ],
+    "ops": [
+        {
+            "kind": "value",
+            "path": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\GameDVR",
+            "name": "AppCaptureEnabled",
+            "type": "DWord",
+            "data": 0
+        },
+        {
+            "kind": "value",
+            "path": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\GameDVR",
+            "name": "HistoricalCaptureEnabled",
+            "type": "DWord",
+            "data": 0
+        },
+        {
+            "kind": "value",
+            "path": "HKCU\\System\\GameConfigStore",
+            "name": "GameDVR_Enabled",
+            "type": "DWord",
+            "data": 0
+        }
+    ]
+}

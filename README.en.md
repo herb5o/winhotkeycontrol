@@ -2,15 +2,15 @@
 
 [简体中文](README.md) | English
 
-A lightweight, rollback-safe Windows `Win+*` shortcut manager built with Go and Wails.
+A lightweight, zero-background, rollback-safe tool to disable built-in Windows `Win+*` shortcuts, built with Go and Wails.
 
-Windows reserves many `Win+letter` combinations (such as `Win+S`, `Win+E`, and `Win+C`), which often conflict with custom launchers or productivity workflows. **winhotkeyctl** gives you a clean GUI to inspect active shortcut states, block individual shortcuts or related features on demand, and revert any change via automatic snapshots.
+Windows reserves many `Win+letter` combinations (such as `Win+S`, `Win+E`, `Win+R`, and `Win+C`), which often conflict with custom launchers or personal workflows. **winhotkeyctl** gives you a clean GUI to inspect active shortcut states, disable specific shortcuts or related system policies on demand, and revert any change via automatic snapshots — **no background process or resident hook required; close the app right after applying**.
 
 ---
 
 ## Features
 
-- **Unified Management & A–Z Detection**: View live status for all `Win+A` – `Win+Z` keys (`Active` / `Blocked` / `Policy Restricted`) alongside configurable rules, with search, filters, and batch actions.
+- **Unified Disabling & A–Z Detection**: View live status for all `Win+A` – `Win+Z` keys (`Active` / `Blocked` / `Policy Restricted`) alongside configurable rules, with search, filters, and batch actions.
 - **Shortcut Block vs. System Feature**: Clearly separates pure key-blocking rules from policy rules that disable underlying Windows features (highlighted in red).
 - **Automatic Snapshots & Rollback**: Backs up target registry values and existence flags before every change, with Dry-Run diff preview, an append-only audit journal, and one-click snapshot restore.
 - **Diagnostics & Offline Reports**: Built-in environment check and offline HTML report export.
@@ -27,6 +27,9 @@ Windows reserves many `Win+letter` combinations (such as `Win+S`, `Win+E`, and `
 3. **Applying & Elevation**: Restarts the current user's `explorer.exe` when needed so desktop shortcut changes take effect immediately, and offers one-click UAC elevation if `Policies\` writes require administrator rights.
 4. **Packaging**: Built-in rules (`mods/*.json`) and frontend assets (Vite + TypeScript) are embedded into a single binary via `//go:embed` and rendered through Windows' built-in Edge WebView2 via Wails v2.
 
+> [!NOTE]
+> **Scope & Boundaries**: This tool focuses on **non-resident** disabling of built-in `Win+letter` shortcuts (`DisabledHotkeys`) and Windows hotkeys/policies that expose native `HKCU` switches. For combinations without a native `HKCU` switch (such as `Win+Alt+B`, `Win+Alt+K`, `Win+Space`) or custom key remapping, pair it with **Microsoft PowerToys (Keyboard Manager)** or **AutoHotkey**.
+
 ---
 
 ## Download & Usage
@@ -42,27 +45,41 @@ Windows reserves many `Win+letter` combinations (such as `Win+S`, `Win+E`, and `
 
 ---
 
-## Built-in Rules (18)
+## Built-in Rules (32)
 
 | Shortcut | Feature | Effect |
 | :--- | :--- | :--- |
+| `Win+A` | Quick Settings / Action Center | Shortcut Block Only |
+| `Win+B` | System Tray Focus | Shortcut Block Only |
+| `Win+D` | Show Desktop | Shortcut Block Only |
 | `Win+E` | File Explorer | Shortcut Block Only |
+| `Win+F` | Feedback Hub | Shortcut Block Only |
 | `Win+H` | Voice Typing | Shortcut Block Only |
 | `Win+I` | Windows Settings | Shortcut Block Only |
 | `Win+K` | Wireless Cast | Shortcut Block Only |
+| `Win+M` | Minimize All Windows | Shortcut Block Only |
 | `Win+N` | Notifications & Calendar | Shortcut Block Only |
 | `Win+O` | Rotation Lock | Shortcut Block Only |
 | `Win+P` | Project / Display Mode | Shortcut Block Only |
+| `Win+Q` | Quick Search | Shortcut Block Only |
 | `Win+R` | Run Dialog | Shortcut Block Only |
 | `Win+S` | Windows Search | Shortcut Block Only |
 | `Win+T` | Taskbar Focus Cycle | Shortcut Block Only |
+| `Win+U` | Accessibility Settings | Shortcut Block Only |
 | `Win+W` | Widgets | Shortcut Block Only |
 | `Win+X` | Quick Link Menu | Shortcut Block Only |
 | `Win+Z` | Snap Layouts | Shortcut Block Only |
 | `Win+C` | Copilot | Disables System Feature (`TurnOffWindowsCopilot=1`) |
 | `Win+G` | Xbox Game Bar | Disables System Feature (`AllowGameBar=0`) |
+| `Win+Alt+G/R` | Game Capture (GameDVR) | Disables Game Capture (`AppCaptureEnabled=0`, `GameDVR_Enabled=0`) |
 | `Win+V` | Clipboard History | Disables System Feature (`EnableClipboardHistory=0`) |
 | `Win+L` | Lock Screen | Disables System Feature (`DisableLockWorkstation=1`) |
+| `Win+Ctrl+C` | Color Filters Hotkey | Disables Hotkey Trigger (`HotkeyEnabled=0`) |
+| `Win++` | Magnifier Hotkey | Disables Hotkey Trigger (`ShortcutKeyEnabled=0`) |
+| `Win+Ctrl+Enter` | Narrator Hotkey | Disables Hotkey Trigger (`WinEnterLaunchEnabled=0`) |
+| `PrtScn` | Print Screen Snipping | Disables Print Screen Snipping Overlay (`PrintScreenKeyForSnippingEnabled=0`) |
+| `Win+Shift+S` | Snipping Tool | Disables Snipping Tool (`DisableSnippingTool=1`) |
+| `Win+Office` | Office Key Shortcut | Disables `ms-officeapp` Launch (Default command set to `rundll32`) |
 | `NoWinKeys` | Disable All Win Shortcuts | Disables System Feature (`NoWinKeys=1`) |
 
 ---

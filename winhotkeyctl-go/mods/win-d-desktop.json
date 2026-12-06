@@ -1,0 +1,16 @@
+{
+    "id": "win-d-desktop",
+    "name": "Win+D · 显示桌面",
+    "desc": "最小化或还原所有窗口（显示/隐藏桌面）",
+    "risk": "high",
+    "restart": "explorer",
+    "docs": [
+        "https://www.ghacks.net/2015/03/22/how-to-disable-specific-global-hotkeys-in-windows/"
+    ],
+    "ops": [
+        {
+            "kind": "hotkeyChar",
+            "char": "D"
+        }
+    ]
+}

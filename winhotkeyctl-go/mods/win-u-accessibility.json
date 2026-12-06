@@ -1,0 +1,16 @@
+{
+    "id": "win-u-accessibility",
+    "name": "Win+U · 辅助功能设置",
+    "desc": "打开 Windows 辅助功能（轻松使用）设置页面",
+    "risk": "low",
+    "restart": "explorer",
+    "docs": [
+        "https://www.ghacks.net/2015/03/22/how-to-disable-specific-global-hotkeys-in-windows/"
+    ],
+    "ops": [
+        {
+            "kind": "hotkeyChar",
+            "char": "U"
+        }
+    ]
+}

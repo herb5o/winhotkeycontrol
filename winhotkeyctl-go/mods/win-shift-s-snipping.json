@@ -1,0 +1,19 @@
+{
+    "id": "win-shift-s-snipping",
+    "name": "Win+Shift+S · 截图工具",
+    "desc": "禁用系统内置「截图工具」功能（DisableSnippingTool=1），使 Win+Shift+S 失效，但同时会彻底禁止手动打开系统截图工具",
+    "risk": "high",
+    "restart": "logon",
+    "docs": [
+        "https://www.majorgeeks.com/content/page/how_to_enable_or_disable_snipping_tool_in_windows.html"
+    ],
+    "ops": [
+        {
+            "kind": "value",
+            "path": "HKCU\\Software\\Policies\\Microsoft\\TabletPC",
+            "name": "DisableSnippingTool",
+            "type": "DWord",
+            "data": 1
+        }
+    ]
+}

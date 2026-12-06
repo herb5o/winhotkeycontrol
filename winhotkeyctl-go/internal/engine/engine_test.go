@@ -165,3 +165,39 @@ func TestApplyNoChangesSkipsSnapshotAndLogonUndoSkipsExplorer(t *testing.T) {
 		t.Fatal("DisableLockWorkstation was not removed on undo")
 	}
 }
+
+func TestDefaultRegistryValueApplyAndUndo(t *testing.T) {
+	e, mem := fixture(t)
+	defAddr := address{`HKCU\Software\Classes\ms-officeapp\Shell\Open\Command`, ""}
+	if got := defAddr.String(); !strings.HasSuffix(got, `\(Default)`) {
+		t.Fatalf("unexpected default address label: %s", got)
+	}
+
+	applied := e.Apply(model.ApplyRequest{EnableIDs: []string{"win-office-key"}})
+	requireOK(t, applied)
+	if v, ok := mem.values[defAddr.key()]; !ok || string(v.Data) != `"rundll32"` {
+		t.Fatalf("default value not written: ok=%v val=%+v", ok, v)
+	}
+
+	ov, err := e.overview()
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	for _, m := range ov.Mods {
+		if m.ID == "win-office-key" {
+			found = true
+			if m.Status != "enabled" {
+				t.Fatalf("win-office-key status = %s, want enabled", m.Status)
+			}
+		}
+	}
+	if !found {
+		t.Fatal("win-office-key missing from overview")
+	}
+
+	requireOK(t, e.Undo(applied.SnapshotID, false))
+	if _, exists := mem.values[defAddr.key()]; exists {
+		t.Fatal("default value was not deleted on undo")
+	}
+}

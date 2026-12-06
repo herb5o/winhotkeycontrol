@@ -1,0 +1,19 @@
+{
+    "id": "prtscn-snipping",
+    "name": "PrtScn · 截屏键唤起截图",
+    "desc": "禁用按 Print Screen 键直接弹出新版系统截图栏（PrintScreenKeyForSnippingEnabled=0），恢复传统截屏行为，系统截图工具本体仍可用",
+    "risk": "low",
+    "restart": "logon",
+    "docs": [
+        "https://www.elevenforum.com/t/enable-or-disable-print-screen-key-to-open-screen-capture-in-windows-11.15862/"
+    ],
+    "ops": [
+        {
+            "kind": "value",
+            "path": "HKCU\\Control Panel\\Keyboard",
+            "name": "PrintScreenKeyForSnippingEnabled",
+            "type": "DWord",
+            "data": 0
+        }
+    ]
+}

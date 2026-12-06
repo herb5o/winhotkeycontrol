@@ -16,7 +16,7 @@ var assets embed.FS
 func main() {
 	app := newApp()
 	err := wails.Run(&options.App{
-		Title: "winhotkeyctl · Windows 快捷键管理",
+		Title: "winhotkeyctl · Windows 快捷键禁用工具",
 		Width: 1050, Height: 760, MinWidth: 700, MinHeight: 560,
 		AssetServer: &assetserver.Options{Assets: assets},
 		Windows:     &windows.Options{DisablePinchZoom: true},

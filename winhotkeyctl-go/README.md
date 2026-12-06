@@ -33,10 +33,10 @@ wails dev
 ## 目录说明
 
 - `main.go` / `app.go` / `paths.go`：Wails 窗口入口、前端绑定接口与数据目录定位
-- `mods/`：内嵌的 18 个规则 JSON（通过 `//go:embed` 编入程序）
+- `mods/`：内嵌的 32 个规则 JSON（通过 `//go:embed` 编入程序）
 - `internal/`：目录加载校验、注册表抽象、快照/账本引擎、A–Z 状态扫描、报告导出与 Windows 平台操作
 - `frontend/`：Vite + 原生 TypeScript 界面与多语言模块（`src/i18n.ts`）
 
 ## License
 
-[MIT](LICENSE)
+[MIT](../LICENSE)

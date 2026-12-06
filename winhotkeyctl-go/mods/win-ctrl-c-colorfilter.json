@@ -1,0 +1,19 @@
+{
+    "id": "win-ctrl-c-colorfilter",
+    "name": "Win+Ctrl+C · 颜色滤镜快捷键",
+    "desc": "禁用按 Win+Ctrl+C 切换颜色滤镜（灰度/反色等）的快捷键触发（HotkeyEnabled=0），设置页面中的滤镜功能本体仍可手动开关",
+    "risk": "low",
+    "restart": "none",
+    "docs": [
+        "https://www.elevenforum.com/t/enable-or-disable-color-filters-hotkey-in-windows-11.2194/"
+    ],
+    "ops": [
+        {
+            "kind": "value",
+            "path": "HKCU\\Software\\Microsoft\\ColorFiltering",
+            "name": "HotkeyEnabled",
+            "type": "DWord",
+            "data": 0
+        }
+    ]
+}

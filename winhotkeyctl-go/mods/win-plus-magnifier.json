@@ -1,0 +1,19 @@
+{
+    "id": "win-plus-magnifier",
+    "name": "Win++ · 放大镜快捷键",
+    "desc": "禁用按 Win++ / Win+= 启动「放大镜」的快捷键触发（ShortcutKeyEnabled=0），系统设置中仍可手动打开放大镜",
+    "risk": "low",
+    "restart": "none",
+    "docs": [
+        "https://www.elevenforum.com/t/enable-or-disable-magnifier-shortcut-key-in-windows-11.5326/"
+    ],
+    "ops": [
+        {
+            "kind": "value",
+            "path": "HKCU\\Software\\Microsoft\\ScreenMagnifier",
+            "name": "ShortcutKeyEnabled",
+            "type": "DWord",
+            "data": 0
+        }
+    ]
+}

@@ -494,13 +494,49 @@ export const modEnTranslations: Record<string, ModTranslation> = {
     title: 'Disable All Win Shortcuts',
     desc: 'Disable all Win+key shortcuts (NoWinKeys=1). Disables every Win+letter shortcut and overrides individual Win key settings below.',
   },
+  'prtscn-snipping': {
+    keyLabel: 'PrtScn',
+    title: 'Print Screen Snipping',
+    desc: 'Disable Print Screen from launching the Snipping Tool overlay (PrintScreenKeyForSnippingEnabled=0); restores traditional Print Screen behavior while keeping Snipping Tool working.',
+  },
+  'win-a-action': {
+    title: 'Quick Settings / Action Center',
+    desc: 'Opens Quick Settings (Windows 11) or Action Center (Windows 10)',
+  },
+  'win-alt-g-gamedvr': {
+    keyLabel: 'Win+Alt+G/R',
+    title: 'Game Capture (GameDVR)',
+    desc: 'Disable Windows GameDVR capture and background recording (AppCaptureEnabled=0, GameDVR_Enabled=0); disables Win+Alt+G and Win+Alt+R.',
+  },
+  'win-b-tray': {
+    title: 'System Tray Focus',
+    desc: 'Moves focus to the taskbar notification area',
+  },
   'win-c-copilot': {
     title: 'Copilot',
     desc: 'Disable Windows Copilot (TurnOffWindowsCopilot=1), making Win+C inactive.',
   },
+  'win-ctrl-c-colorfilter': {
+    keyLabel: 'Win+Ctrl+C',
+    title: 'Color Filters Hotkey',
+    desc: 'Disable the Win+Ctrl+C shortcut for toggling Color Filters (HotkeyEnabled=0); Color Filters can still be toggled manually in Settings.',
+  },
+  'win-ctrl-enter-narrator': {
+    keyLabel: 'Win+Ctrl+Enter',
+    title: 'Narrator Hotkey',
+    desc: 'Disable the Win+Ctrl+Enter shortcut for launching Narrator (WinEnterLaunchEnabled=0); Narrator can still be enabled manually in Settings.',
+  },
+  'win-d-desktop': {
+    title: 'Show Desktop',
+    desc: 'Minimizes or restores all windows (show/hide desktop)',
+  },
   'win-e-explorer': {
     title: 'File Explorer',
     desc: 'Opens File Explorer',
+  },
+  'win-f-feedback': {
+    title: 'Feedback Hub',
+    desc: 'Opens Windows Feedback Hub and takes a screenshot',
   },
   'win-g-gamebar': {
     title: 'Xbox Game Bar',
@@ -522,6 +558,10 @@ export const modEnTranslations: Record<string, ModTranslation> = {
     title: 'Lock Screen',
     desc: 'Disable the system Lock Screen feature (DisableLockWorkstation=1); also removes the Lock option from the Start menu.',
   },
+  'win-m-minimize': {
+    title: 'Minimize All Windows',
+    desc: 'Minimizes all open windows',
+  },
   'win-n-notification': {
     title: 'Notifications & Calendar',
     desc: 'Opens the Notification Center and Calendar',
@@ -530,9 +570,23 @@ export const modEnTranslations: Record<string, ModTranslation> = {
     title: 'Rotation Lock',
     desc: 'Locks screen orientation',
   },
+  'win-office-key': {
+    keyLabel: 'Win+Office',
+    title: 'Office Key Shortcut',
+    desc: 'Disable Win+Ctrl+Shift+Alt from opening Microsoft 365 / Office (redirects ms-officeapp default command to rundll32); ms-officeapp: links will also stop launching Office.',
+  },
   'win-p-project': {
     title: 'Project / Display Mode',
     desc: 'Opens the Project panel (PC screen only / Duplicate / Extend)',
+  },
+  'win-plus-magnifier': {
+    keyLabel: 'Win++',
+    title: 'Magnifier Hotkey',
+    desc: 'Disable the Win++ / Win+= shortcut for opening Magnifier (ShortcutKeyEnabled=0); Magnifier can still be launched manually in Settings.',
+  },
+  'win-q-search': {
+    title: 'Quick Search',
+    desc: 'Opens the Windows Search panel (similar to Win+S)',
   },
   'win-r-run': {
     title: 'Run Dialog',
@@ -542,9 +596,18 @@ export const modEnTranslations: Record<string, ModTranslation> = {
     title: 'Windows Search',
     desc: 'Opens the Windows Search panel',
   },
+  'win-shift-s-snipping': {
+    keyLabel: 'Win+Shift+S',
+    title: 'Snipping Tool',
+    desc: 'Disable the built-in Windows Snipping Tool (DisableSnippingTool=1), blocking Win+Shift+S as well as opening Snipping Tool manually (high-impact policy).',
+  },
   'win-t-taskbar': {
     title: 'Taskbar Focus Cycle',
     desc: 'Cycles focus through taskbar icons',
+  },
+  'win-u-accessibility': {
+    title: 'Accessibility Settings',
+    desc: 'Opens Windows Accessibility (Ease of Access) settings',
   },
   'win-v-clipboard': {
     title: 'Clipboard History',

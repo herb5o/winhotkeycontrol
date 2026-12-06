@@ -48,7 +48,12 @@ type address struct{ path, name string }
 var hotkeysAddress = address{reg.Advanced, reg.DisabledHotkeys}
 
 func (a address) key() string    { return strings.ToLower(a.path + "\x00" + a.name) }
-func (a address) String() string { return a.path + `\` + a.name }
+func (a address) String() string {
+	if a.name == "" {
+		return a.path + `\(Default)`
+	}
+	return a.path + `\` + a.name
+}
 
 func addressOf(op model.Op) address {
 	if op.Kind == "hotkeyChar" {

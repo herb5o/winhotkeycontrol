@@ -1,0 +1,16 @@
+{
+    "id": "win-q-search",
+    "name": "Win+Q · 快速搜索",
+    "desc": "打开 Windows 搜索面板（与 Win+S 功能相近）",
+    "risk": "low",
+    "restart": "explorer",
+    "docs": [
+        "https://www.ghacks.net/2015/03/22/how-to-disable-specific-global-hotkeys-in-windows/"
+    ],
+    "ops": [
+        {
+            "kind": "hotkeyChar",
+            "char": "Q"
+        }
+    ]
+}

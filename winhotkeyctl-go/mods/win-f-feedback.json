@@ -1,0 +1,16 @@
+{
+    "id": "win-f-feedback",
+    "name": "Win+F · 反馈中心",
+    "desc": "打开 Windows 反馈中心并截取屏幕截图",
+    "risk": "low",
+    "restart": "explorer",
+    "docs": [
+        "https://www.ghacks.net/2015/03/22/how-to-disable-specific-global-hotkeys-in-windows/"
+    ],
+    "ops": [
+        {
+            "kind": "hotkeyChar",
+            "char": "F"
+        }
+    ]
+}
