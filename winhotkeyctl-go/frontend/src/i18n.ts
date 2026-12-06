@@ -54,8 +54,6 @@ export interface LocaleBundle {
   detailSectionDesc: string
   detailSectionOps: string
   detailSectionTouch: string
-  detailSectionDocs: string
-  noDocs: string
 
   statusBlocked: string
   statusRestricted: string
@@ -215,8 +213,6 @@ export const locales: Record<Lang, LocaleBundle> = {
     detailSectionDesc: '说明',
     detailSectionOps: '实时检测与注册表实况',
     detailSectionTouch: '最近操作留痕',
-    detailSectionDocs: '文档溯源',
-    noDocs: '暂无参考链接',
 
     statusBlocked: '已屏蔽',
     statusRestricted: '受策略限制',
@@ -375,8 +371,6 @@ export const locales: Record<Lang, LocaleBundle> = {
     detailSectionDesc: 'Description',
     detailSectionOps: 'Live Detection & Registry State',
     detailSectionTouch: 'Last Change',
-    detailSectionDocs: 'References',
-    noDocs: 'No reference links',
 
     statusBlocked: 'Blocked',
     statusRestricted: 'Policy Restricted',

@@ -892,30 +892,6 @@ code, .mono {
   color: var(--fg-muted);
 }
 
-.docs-list {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-}
-
-.doc-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  background: transparent;
-  border: none;
-  padding: 3px 0;
-  color: var(--info);
-  font: inherit;
-  font-size: 12px;
-  text-align: left;
-  cursor: pointer;
-  overflow-wrap: anywhere;
-}
-.doc-link:hover {
-  text-decoration: underline;
-}
-
 /* 视图 2：A-Z 状态检测 */
 .stack-layout {
   display: flex;

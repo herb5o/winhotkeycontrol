@@ -5,7 +5,6 @@ import {
   GetOverview,
   ListJournal,
   ListSnapshots,
-  OpenExternalURL,
   RestartAsAdmin,
   RunDoctor,
   ScanShortcutStatus,
@@ -179,7 +178,6 @@ function applyStaticTranslations() {
   byID('lblDetailDesc').textContent = L.detailSectionDesc
   byID('lblDetailOps').textContent = L.detailSectionOps
   byID('lblDetailTouch').textContent = L.detailSectionTouch
-  byID('lblDetailDocs').textContent = L.detailSectionDocs
   byID('detailPreviewBtn').textContent = L.btnPreview
 
   byID('lblSnapshotsTitle').textContent = L.snapshotsTitle
@@ -660,7 +658,6 @@ function renderDetail() {
   const opsBox = byID('detailOps')
   const actionCard = byID('detailActionCard')
   const touchWrap = byID('detailTouchWrap')
-  const docsWrap = byID('detailDocsWrap')
 
   appendHighlightedKeywords(byID('detailDesc'), item.desc, item.policy, currentLang)
 
@@ -714,19 +711,6 @@ function renderDetail() {
     } else {
       touchWrap.hidden = true
     }
-
-    docsWrap.hidden = false
-    const docsEl = byID('detailDocs')
-    if (mod.docs?.length) {
-      docsEl.replaceChildren(...mod.docs.map((url) => {
-        const btn = el('button', 'doc-link', `↗ ${url}`)
-        btn.type = 'button'
-        btn.addEventListener('click', () => void runTask(async () => { await OpenExternalURL(url) }))
-        return btn
-      }))
-    } else {
-      docsEl.replaceChildren(el('span', 'muted-text', L.noDocs))
-    }
   } else {
     // 仅检测、无独立规则文件的原生 A-Z 键
     scopePill.textContent = L.unconfiguredKeyBadge
@@ -734,7 +718,6 @@ function renderDetail() {
     restartPill.hidden = true
     actionCard.hidden = true
     touchWrap.hidden = true
-    docsWrap.hidden = true
 
     const reasons = item.scan?.reasons ?? []
     if (reasons.length) {
