@@ -24,7 +24,7 @@ Windows reserves many `Win+letter` combinations (such as `Win+S`, `Win+E`, `Win+
 
 1. **Single-Key Blocking (`DisabledHotkeys`)**: Updates the `DisabledHotkeys` string under `HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced` by adding/removing characters (and deletes the value when empty).
 2. **Feature / Policy Rules**: Writes or removes the corresponding `HKCU` policy values for global or feature-level controls (`NoWinKeys`, `DisableLockWorkstation`, `AllowGameBar`, `EnableClipboardHistory`, `TurnOffWindowsCopilot`).
-3. **Applying & Elevation**: Restarts the current user's `explorer.exe` when needed so desktop shortcut changes take effect immediately, and offers one-click UAC elevation if `Policies\` writes require administrator rights.
+3. **Applying & Elevation**: `winhotkeyctl.exe` automatically requests Administrator elevation via UAC at startup so protected `Policies\` registry writes succeed out of the box, and restarts the current user's `explorer.exe` when needed so desktop shortcut changes take effect immediately.
 4. **Packaging**: Built-in rules (`mods/*.json`) and frontend assets (Vite + TypeScript) are embedded into a single binary via `//go:embed` and rendered through Windows' built-in Edge WebView2 via Wails v2.
 
 > [!NOTE]

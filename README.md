@@ -24,7 +24,7 @@ Windows 默认占用了许多 `Win+字母` 组合键（如 `Win+S`、`Win+E`、`
 
 1. **单键屏蔽（`DisabledHotkeys`）**：读写 `HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced` 下的 `DisabledHotkeys` 字符串，按字母动态增删；清空时自动移除该键值。
 2. **功能/策略级控制**：对需要策略开关生效的条目（如 `NoWinKeys`、`DisableLockWorkstation`、`AllowGameBar`、`EnableClipboardHistory`、`TurnOffWindowsCopilot`），直接操作对应的 `HKCU` 注册表项。
-3. **生效与权限**：写入完成后可自动重启当前用户的 `explorer.exe` 使桌面热键立即刷新；遇到受保护的 `Policies\` 路径时，可在界面内一键发起 UAC 提权重启。
+3. **生效与权限**：`winhotkeyctl.exe` 启动时会自动弹出 UAC 请求管理员权限（以支持修改受保护的 `Policies\` 策略键），写入完成后可自动重启当前用户的 `explorer.exe` 使桌面热键立即刷新。
 4. **快照与前端封装**：所有内置规则（`mods/*.json`）与前端静态页面（Vite + TypeScript）均通过 `//go:embed` 打入单个可执行文件，由 Wails v2 调用 Windows 内置 WebView2 渲染。
 
 > [!NOTE]

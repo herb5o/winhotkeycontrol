@@ -234,7 +234,12 @@ const modalTitle = byID('modalTitle')
 const modalBody = byID('modalBody')
 const modalFooter = byID('modalFooter')
 
-function openModal(title: string, contentNodes: Node[], buttons: HTMLButtonElement[]) {
+let activeModalDismiss: (() => void) | null = null
+
+function openModal(title: string, contentNodes: Node[], buttons: HTMLButtonElement[], onDismiss?: () => void) {
+  const prevDismiss = activeModalDismiss
+  activeModalDismiss = onDismiss ?? null
+  prevDismiss?.()
   modalTitle.textContent = title
   modalBody.replaceChildren(...contentNodes)
   modalFooter.replaceChildren(...buttons)
@@ -245,36 +250,53 @@ byID('modalCloseX').addEventListener('click', () => dialog.close())
 dialog.addEventListener('click', (e) => {
   if (e.target === dialog) dialog.close()
 })
+dialog.addEventListener('close', () => {
+  // 若旧窗口 close() 后立即用 showModal() 重开，延迟触发的 close 事件到来时 dialog.open 已为 true，需忽略以免误结算新弹窗
+  if (dialog.open) return
+  const dismiss = activeModalDismiss
+  activeModalDismiss = null
+  dismiss?.()
+})
+
+function askModalChoice<T>(
+  title: string,
+  contentNodes: Node[],
+  choices: Array<{ label: string; className: string; value: T; focus?: boolean }>,
+  dismissValue: T,
+): Promise<T> {
+  return new Promise((resolve) => {
+    let settled = false
+    const done = (val: T, shouldClose = true) => {
+      if (settled) return
+      settled = true
+      activeModalDismiss = null
+      if (shouldClose && dialog.open) dialog.close()
+      resolve(val)
+    }
+    const btns = choices.map((c) => {
+      const btn = el('button', c.className, c.label)
+      btn.type = 'button'
+      btn.addEventListener('click', () => done(c.value))
+      return btn
+    })
+    openModal(title, contentNodes, btns, () => done(dismissValue, false))
+    const focusBtn = btns.find((_, i) => choices[i].focus)
+    focusBtn?.focus()
+  })
+}
 
 function askConfirm(title: string, lines: string[], danger = false): Promise<boolean> {
   const L = t()
-  return new Promise((resolve) => {
-    let settled = false
-    const done = (val: boolean) => {
-      if (settled) return
-      settled = true
-      dialog.close()
-      resolve(val)
-    }
-    const nodes = lines.map((line) => el('p', 'detail-desc', line))
-    const cancelBtn = el('button', 'btn', L.modalCancel)
-    cancelBtn.type = 'button'
-    cancelBtn.addEventListener('click', () => done(false))
-
-    const okBtn = el('button', `btn ${danger ? 'btn-danger' : 'btn-primary'}`, L.modalConfirm)
-    okBtn.type = 'button'
-    okBtn.addEventListener('click', () => done(true))
-
-    dialog.addEventListener('close', () => {
-      if (!settled) {
-        settled = true
-        resolve(false)
-      }
-    }, { once: true })
-
-    openModal(title, nodes, [cancelBtn, okBtn])
-    okBtn.focus()
-  })
+  const nodes = lines.map((line) => el('p', 'detail-desc', line))
+  return askModalChoice(
+    title,
+    nodes,
+    [
+      { label: L.modalCancel, className: 'btn', value: false },
+      { label: L.modalConfirm, className: `btn ${danger ? 'btn-danger' : 'btn-primary'}`, value: true, focus: true },
+    ],
+    false,
+  )
 }
 
 function showActionDialog(title: string, result: ActionResult, dryRun = false) {
@@ -319,7 +341,6 @@ function showActionDialog(title: string, result: ActionResult, dryRun = false) {
     const adminRetry = el('button', 'btn btn-amber', L.adminRestartBtn)
     adminRetry.type = 'button'
     adminRetry.addEventListener('click', () => {
-      dialog.close()
       void triggerAdminRestart()
     })
     buttons.push(adminRetry)
@@ -1017,29 +1038,15 @@ byID('doctorBtn').addEventListener('click', () => void runTask(async () => {
 
 byID('reportBtn').addEventListener('click', () => void runTask(async () => {
   const L = t()
-  const openInBrowser = await new Promise<boolean | null>((resolve) => {
-    let settled = false
-    const done = (val: boolean | null) => {
-      if (settled) return
-      settled = true
-      dialog.close()
-      resolve(val)
-    }
-    const p = el('p', 'detail-desc', L.reportBody)
-    const genOnly = el('button', 'btn', L.reportOnlyFile)
-    genOnly.type = 'button'
-    genOnly.addEventListener('click', () => done(false))
-    const genOpen = el('button', 'btn btn-primary', L.reportAndOpen)
-    genOpen.type = 'button'
-    genOpen.addEventListener('click', () => done(true))
-    dialog.addEventListener('close', () => {
-      if (!settled) {
-        settled = true
-        resolve(null)
-      }
-    }, { once: true })
-    openModal(L.reportTitle, [p], [genOnly, genOpen])
-  })
+  const openInBrowser = await askModalChoice<boolean | null>(
+    L.reportTitle,
+    [el('p', 'detail-desc', L.reportBody)],
+    [
+      { label: L.reportOnlyFile, className: 'btn', value: false },
+      { label: L.reportAndOpen, className: 'btn btn-primary', value: true, focus: true },
+    ],
+    null,
+  )
   if (openInBrowser === null) return
   const path = await GenerateAndOpenReport(openInBrowser)
   pushToast(L.toastReportSaved(path), 'ok')
