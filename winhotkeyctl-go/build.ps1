@@ -43,7 +43,8 @@ try {
     }
 
     Invoke-Checked $go @('test', './...')
-    Invoke-Checked $WailsPath @('build', '-clean', '-ldflags', '-s -w', '-compiler', $go)
+    # Bindings and the production frontend were generated above, before testing.
+    Invoke-Checked $WailsPath @('build', '-clean', '-skipbindings', '-s', '-ldflags', '-s -w', '-compiler', $go)
 
     $binary = Get-Item -LiteralPath 'build/bin/winhotkeyctl.exe'
     $hash = (Get-FileHash -LiteralPath $binary.FullName -Algorithm SHA256).Hash.ToLowerInvariant()

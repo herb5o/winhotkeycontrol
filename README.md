@@ -10,9 +10,9 @@ Windows 默认占用了许多 `Win+字母` 组合键（如 `Win+S`、`Win+E`、`
 
 ## 功能概要
 
-- **热键禁用与 A–Z 实时检测**：在一个页面查看全部 `Win+A` ~ `Win+Z` 的当前状态（`生效中` / `已屏蔽` / `受策略限制`），支持关键词搜索、分类筛选与批量操作。
+- **热键禁用与 A–Z 检测**：根据当前用户的注册表推断 `Win+A` ~ `Win+Z` 的状态，支持搜索、筛选与批量操作。规则是否匹配与快捷键检测状态分别显示；检测不会模拟按键。
 - **区分「屏蔽快捷键」与「禁用系统功能」**：仅释放按键的条目与会关掉功能本体的策略项清晰区分，后者以红字醒目标出，避免误操作。
-- **自动快照与回滚**：每次变更前自动备份涉及的注册表键值及原存在状态，支持预演差异（Dry Run）、查看操作账本并随时还原到任意历史快照。
+- **自动快照与回滚**：写入前备份值，分别记录已完成的写入。回滚只还原已确认且当前值仍匹配的变更，遇到冲突会停下。旧版或写入未确认的快照仍可查看，但不会自动写回。批量预演可选启用或停用。
 - **离线报告与环境自检**：支持一键导出离线 HTML 状态报告与运行环境自检。
 - **双语与双主题**：内置**简体中文 / English** 界面切换及浅色 / 夜间模式，偏好自动保存。
 
@@ -23,8 +23,8 @@ Windows 默认占用了许多 `Win+字母` 组合键（如 `Win+S`、`Win+E`、`
 **winhotkeyctl** 采用纯注册表配置方式，不注入后台常驻钩子，也不修改系统程序文件：
 
 1. **单键屏蔽（`DisabledHotkeys`）**：读写 `HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced` 下的 `DisabledHotkeys` 字符串，按字母动态增删；清空时自动移除该键值。
-2. **功能/策略级控制**：对需要策略开关生效的条目（如 `NoWinKeys`、`DisableLockWorkstation`、`AllowGameBar`、`EnableClipboardHistory`、`TurnOffWindowsCopilot`），直接操作对应的 `HKCU` 注册表项。
-3. **生效与权限**：`winhotkeyctl.exe` 启动时会自动弹出 UAC 请求管理员权限（以支持修改受保护的 `Policies\` 策略键），写入完成后可自动重启当前用户的 `explorer.exe` 使桌面热键立即刷新。
+2. **功能/策略级控制**：操作对应的 `HKCU` 注册表项。停用规则只恢复本工具写入且能核验原值的设置；找不到原值或当前值已不匹配时，保留现状。
+3. **生效与权限**：默认以当前用户运行，需要时可手动选择以管理员身份重启。写入后可按需重启当前用户的资源管理器；部分规则需要注销重登。
 4. **快照与前端封装**：所有内置规则（`mods/*.json`）与前端静态页面（Vite + TypeScript）均通过 `//go:embed` 打入单个可执行文件，由 Wails v2 调用 Windows 内置 WebView2 渲染。
 
 > [!NOTE]
@@ -80,7 +80,7 @@ Windows 默认占用了许多 `Win+字母` 组合键（如 `Win+S`、`Win+E`、`
 | `PrtScn` | 截屏键唤起截图 | 禁用 Print Screen 弹截图栏（`PrintScreenKeyForSnippingEnabled=0`） |
 | `Win+Shift+S` | 截图工具 | 禁用系统截图工具（`DisableSnippingTool=1`） |
 | `Win+Office` | Office 组合键 | 禁用 `ms-officeapp` 协议唤醒（默认命令设为 `rundll32`） |
-| `NoWinKeys` | 禁用所有 Win 组合键 | 禁用系统功能（`NoWinKeys=1`） |
+| `NoWinKeys` | Windows 键热键策略 | 配置 `NoWinKeys=1`；具体受影响的组合取决于 Windows |
 
 ---
 

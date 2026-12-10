@@ -26,7 +26,10 @@ var (
 	idPattern = regexp.MustCompile(`^[0-9]{8}-[0-9]{6}(-[1-9][0-9]*)?$`)
 )
 
-type Store struct{ Dir string }
+type Store struct {
+	Dir     string
+	Profile string
+}
 
 func (s Store) Save(snap model.Snapshot) (model.Snapshot, error) {
 	saveMu.Lock()
@@ -46,6 +49,9 @@ func (s Store) Save(snap model.Snapshot) (model.Snapshot, error) {
 	}
 	if snap.OS == "" {
 		snap.OS = runtime.GOOS
+	}
+	if snap.Profile == "" {
+		snap.Profile = s.Profile
 	}
 	if snap.Mods == nil {
 		snap.Mods = []string{}
@@ -73,6 +79,16 @@ func (s Store) Save(snap model.Snapshot) (model.Snapshot, error) {
 		}
 		return snap, nil
 	}
+}
+
+// Update atomically replaces a saved write-ahead record with its latest outcome.
+func (s Store) Update(snap model.Snapshot) error {
+	if !idPattern.MatchString(snap.SnapshotID) {
+		return fmt.Errorf("invalid snapshot ID %q", snap.SnapshotID)
+	}
+	saveMu.Lock()
+	defer saveMu.Unlock()
+	return writeFile(filepath.Join(s.Dir, snap.SnapshotID+".json"), snap)
 }
 
 func writeFile(dest string, snap model.Snapshot) error {
@@ -108,20 +124,10 @@ func (s Store) Load(id string) (model.Snapshot, error) {
 	}
 	raw = bytes.TrimPrefix(raw, []byte{0xef, 0xbb, 0xbf})
 	var parsed struct {
-		SnapshotID string   `json:"snapshotId"`
-		Tag        string   `json:"tag"`
-		CreatedAt  string   `json:"createdAt"`
-		Machine    string   `json:"machine"`
-		User       string   `json:"user"`
-		OS         string   `json:"os"`
-		Mods       []string `json:"mods"`
-		Values     []struct {
-			Kind    string          `json:"kind"`
-			Path    string          `json:"path"`
-			Name    string          `json:"name"`
-			Type    string          `json:"type"`
-			Data    json.RawMessage `json:"data"`
-			Existed *bool           `json:"existed"`
+		model.Snapshot
+		Values []struct {
+			model.SnapshotValue
+			Existed *bool `json:"existed"`
 		} `json:"values"`
 	}
 	if err := json.Unmarshal(raw, &parsed); err != nil {
@@ -130,16 +136,8 @@ func (s Store) Load(id string) (model.Snapshot, error) {
 	if parsed.SnapshotID != id || parsed.Values == nil {
 		return model.Snapshot{}, fmt.Errorf("snapshot %s: mismatched ID or missing values", id)
 	}
-	snap := model.Snapshot{
-		SnapshotID: parsed.SnapshotID,
-		Tag:        parsed.Tag,
-		CreatedAt:  parsed.CreatedAt,
-		Machine:    parsed.Machine,
-		User:       parsed.User,
-		OS:         parsed.OS,
-		Mods:       parsed.Mods,
-		Values:     make([]model.SnapshotValue, len(parsed.Values)),
-	}
+	snap := parsed.Snapshot
+	snap.Values = make([]model.SnapshotValue, len(parsed.Values))
 	for i, field := range parsed.Values {
 		existed := false
 		if field.Existed != nil {
@@ -150,14 +148,8 @@ func (s Store) Load(id string) (model.Snapshot, error) {
 		} else {
 			return model.Snapshot{}, fmt.Errorf("snapshot %s: missing existed in row %d", id, i+1)
 		}
-		snap.Values[i] = model.SnapshotValue{
-			Kind:    field.Kind,
-			Path:    field.Path,
-			Name:    field.Name,
-			Type:    field.Type,
-			Data:    field.Data,
-			Existed: existed,
-		}
+		field.SnapshotValue.Existed = existed
+		snap.Values[i] = field.SnapshotValue
 	}
 	return snap, nil
 }
@@ -188,7 +180,11 @@ func (s Store) Scan() ([]model.SnapshotSummary, []error, error) {
 			issues = append(issues, err)
 			continue
 		}
-		out = append(out, model.SnapshotSummary{SnapshotID: id, Tag: snap.Tag, CreatedAt: snap.CreatedAt, Mods: snap.Mods})
+		status := restoreStatus(snap)
+		if s.Profile != "" && snap.Profile != "" && snap.Profile != s.Profile {
+			status = "foreign"
+		}
+		out = append(out, model.SnapshotSummary{SnapshotID: id, Tag: snap.Tag, CreatedAt: snap.CreatedAt, Mods: snap.Mods, RestoreStatus: status})
 	}
 	timestamp := func(s model.SnapshotSummary) time.Time {
 		if t, err := time.Parse(time.RFC3339Nano, s.CreatedAt); err == nil {
@@ -212,6 +208,36 @@ func (s Store) Scan() ([]model.SnapshotSummary, []error, error) {
 		return seq(out[i].SnapshotID) > seq(out[j].SnapshotID)
 	})
 	return out, issues, nil
+}
+
+func restoreStatus(s model.Snapshot) string {
+	written, pending := false, false
+	for _, row := range s.Values {
+		switch row.WriteStatus {
+		case model.WriteFailed:
+		case model.WritePending:
+			pending = true
+		case model.WriteDone:
+			if row.After == nil {
+				return "incomplete"
+			}
+			written = true
+		case "":
+			return "legacy"
+		default:
+			return "incomplete"
+		}
+	}
+	switch {
+	case written && pending:
+		return "partial"
+	case written:
+		return "ready"
+	case pending:
+		return "incomplete"
+	default:
+		return "empty"
+	}
 }
 
 type RestoreError struct {

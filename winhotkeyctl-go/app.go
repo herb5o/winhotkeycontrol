@@ -75,13 +75,29 @@ func (a *App) ScanShortcutStatus() (model.ShortcutScan, error) {
 	return a.engine.ScanShortcutStatus(), nil
 }
 
+func (a *App) lockChanges() (func(), error) {
+	unlockUser, err := platform.LockUserData()
+	if err != nil {
+		return nil, err
+	}
+	unlockStorage, err := platform.LockStorage(a.dataDir)
+	if err != nil {
+		unlockUser()
+		return nil, err
+	}
+	return func() {
+		unlockStorage()
+		unlockUser()
+	}, nil
+}
+
 func (a *App) ApplyMods(req model.ApplyRequest) (model.ActionResult, error) {
 	<-a.ready
 	if a.initErr != nil {
 		return model.ActionResult{}, a.initErr
 	}
 	if !req.DryRun {
-		release, err := platform.LockUserData()
+		release, err := a.lockChanges()
 		if err != nil {
 			return model.ActionResult{}, err
 		}
@@ -103,7 +119,7 @@ func (a *App) UndoSnapshot(snapshotID string, restartExplorer bool) (model.Actio
 	if a.initErr != nil {
 		return model.ActionResult{}, a.initErr
 	}
-	release, err := platform.LockUserData()
+	release, err := a.lockChanges()
 	if err != nil {
 		return model.ActionResult{}, err
 	}

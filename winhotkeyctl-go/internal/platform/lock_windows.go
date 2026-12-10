@@ -19,6 +19,11 @@ func LockUserData() (func(), error) {
 	return lockFile(filepath.Join(dir, ".winhotkeyctl-operation.lock"))
 }
 
+// LockStorage protects the journal and snapshots in a shared portable directory.
+func LockStorage(dir string) (func(), error) {
+	return lockFile(filepath.Join(dir, ".operation.lock"))
+}
+
 func lockFile(path string) (func(), error) {
 	f, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR, 0600)
 	if err != nil {

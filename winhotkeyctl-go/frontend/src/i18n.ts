@@ -47,6 +47,7 @@ export interface LocaleBundle {
   selectAll: string
   cancelSelect: string
   previewBatch: string
+  previewChooseDirection: string
   enableBatch: string
   disableBatch: string
 
@@ -60,6 +61,10 @@ export interface LocaleBundle {
   statusPartial: string
   statusActive: string
   statusUnknown: string
+  ruleConfigured: string
+  ruleNotConfigured: string
+  ruleUnknown: string
+  loadFailed: (section: string, reason: string) => string
 
   scopePolicy: string
   scopeShortcut: string
@@ -93,6 +98,11 @@ export interface LocaleBundle {
   snapshotUnit: (n: number) => string
   noSnapshots: string
   restoreSnapshotBtn: string
+  restoreConfirmedOnly: string
+  snapshotLegacy: string
+  snapshotNoWrites: string
+  snapshotIncomplete: string
+  snapshotForeign: string
 
   journalTitle: string
   journalSub: string
@@ -206,6 +216,7 @@ export const locales: Record<Lang, LocaleBundle> = {
     selectAll: '全选',
     cancelSelect: '取消',
     previewBatch: '预演差异',
+    previewChooseDirection: '选择要预演的批量动作。预演不会写入注册表。',
     enableBatch: '批量启用',
     disableBatch: '批量停用',
 
@@ -216,9 +227,13 @@ export const locales: Record<Lang, LocaleBundle> = {
 
     statusBlocked: '已屏蔽',
     statusRestricted: '受策略限制',
-    statusPartial: '部分生效',
-    statusActive: '生效中',
+    statusPartial: '规则部分匹配',
+    statusActive: '未发现限制',
     statusUnknown: '无法判定',
+    ruleConfigured: '规则已配置',
+    ruleNotConfigured: '规则未匹配',
+    ruleUnknown: '规则无法读取',
+    loadFailed: (section, reason) => `${section}加载失败：${reason}`,
 
     scopePolicy: '禁用系统功能',
     scopeShortcut: '仅屏蔽快捷键',
@@ -232,26 +247,31 @@ export const locales: Record<Lang, LocaleBundle> = {
 
     btnDisableFeature: '启用（禁用此功能）',
     btnBlockShortcut: '屏蔽此快捷键',
-    btnRestoreDefault: '停用并恢复默认',
+    btnRestoreDefault: '停用这条规则',
     btnPreview: '预演',
 
-    hintPolicy: '该项会影响系统功能本身而不只是快捷键。',
+    hintPolicy: '此规则会改变系统功能设置。停用时只恢复本工具写入且可核验的原值。',
     hintRestartLogon: '需注销重登 Windows 后生效。',
     hintRestartExplorer: '需重启资源管理器即时生效。',
     hintDefault: '每次修改前会自动保留快照，可随时还原。',
 
     unconfiguredKeyBadge: '系统原生键（未配置专项规则）',
-    unconfiguredKeyDesc: '此快捷键没有独立的专项配置规则，上方展示的是对当前账户注册表的只读检测结果。如需整体屏蔽所有 Win 组合键，可在左侧选择 NoWinKeys。',
+    unconfiguredKeyDesc: '这个组合键没有专用规则。这里根据当前账户的注册表配置推断状态，不模拟按键。NoWinKeys 的影响取决于 Windows。',
     scanReasonsTitle: '检测依据',
-    noBlockReasons: '未检测到屏蔽配置，当前系统快捷键处于生效中。',
+    noBlockReasons: '没有检测到已知的屏蔽配置，不代表按键实际可用。',
     emptyListText: '没有匹配的快捷键条目',
     unnamedKey: '系统快捷键',
 
     snapshotsTitle: '可回滚快照',
-    snapshotsSub: '每次变更前自动记录原注册表值与存在性；回滚前也会先拍一份安全快照。',
+    snapshotsSub: '回滚只处理已确认写入且仍匹配的值。未确认的记录会跳过，旧格式快照只读。',
     snapshotUnit: (n) => `${n} 份`,
     noSnapshots: '尚无快照记录，执行一次启用或停用后会自动生成',
     restoreSnapshotBtn: '还原此快照',
+    restoreConfirmedOnly: '仅还原已确认项',
+    snapshotLegacy: '旧快照 · 只读',
+    snapshotNoWrites: '无已确认写入',
+    snapshotIncomplete: '记录未完成 · 只读',
+    snapshotForeign: '其他设备或用户 · 只读',
 
     journalTitle: '操作账本（最近 30 条）',
     journalSub: '只追加记录在 journal.jsonl 中，完整记录时间、快照与报错。',
@@ -286,7 +306,7 @@ export const locales: Record<Lang, LocaleBundle> = {
 
     confirmUndoTitle: '还原快照确认',
     confirmUndoAsk: (id) => `确定将注册表还原到快照 ${id} 吗？`,
-    confirmUndoNote: '系统会先额外保存一份当前状态快照，再写回或删除目标注册表值。',
+    confirmUndoNote: '只还原该快照确认写入过的值。如发现后续改动冲突，会停止回滚并保留当前设置。',
     confirmUndoRestart: '如需生效，还原后将重启资源管理器。',
 
     confirmAdminTitle: '管理员权限重启',
@@ -364,6 +384,7 @@ export const locales: Record<Lang, LocaleBundle> = {
     selectAll: 'Select All',
     cancelSelect: 'Clear',
     previewBatch: 'Preview Diff',
+    previewChooseDirection: 'Choose the batch action to preview. No registry values will be written.',
     enableBatch: 'Enable Selected',
     disableBatch: 'Disable Selected',
 
@@ -374,9 +395,13 @@ export const locales: Record<Lang, LocaleBundle> = {
 
     statusBlocked: 'Blocked',
     statusRestricted: 'Policy Restricted',
-    statusPartial: 'Partial',
-    statusActive: 'Active',
+    statusPartial: 'Rule Partially Matched',
+    statusActive: 'No Known Restriction',
     statusUnknown: 'Unknown',
+    ruleConfigured: 'Rule Configured',
+    ruleNotConfigured: 'Rule Not Matched',
+    ruleUnknown: 'Rule Unreadable',
+    loadFailed: (section, reason) => `Could not load ${section}: ${reason}`,
 
     scopePolicy: 'Disables System Feature',
     scopeShortcut: 'Shortcut Block Only',
@@ -385,31 +410,36 @@ export const locales: Record<Lang, LocaleBundle> = {
     restartNone: 'Applies immediately',
 
     opHit: 'Match',
-    opMiss: 'Default',
+    opMiss: 'No Match',
     opCurrentVal: 'Current',
 
     btnDisableFeature: 'Enable (Disable Feature)',
     btnBlockShortcut: 'Block This Shortcut',
-    btnRestoreDefault: 'Disable & Restore Default',
+    btnRestoreDefault: 'Disable This Rule',
     btnPreview: 'Preview',
 
-    hintPolicy: 'This option disables a Windows feature or global policy, not just the key combination.',
+    hintPolicy: 'This rule changes a Windows feature setting. Disabling restores only a verified original value written by this app.',
     hintRestartLogon: 'Requires signing out and back in to Windows to take effect.',
     hintRestartExplorer: 'Requires restarting Explorer to take effect immediately.',
     hintDefault: 'A registry snapshot is saved automatically before every change.',
 
     unconfiguredKeyBadge: 'Built-in Windows Key (No Dedicated Rule)',
-    unconfiguredKeyDesc: 'There is no dedicated rule file for this shortcut. Above is the read-only registry detection result for the current user. To block all Win+letter shortcuts globally, select NoWinKeys on the left.',
+    unconfiguredKeyDesc: 'There is no dedicated rule for this shortcut. The status is inferred from the current user’s registry, not a keypress. The effect of NoWinKeys depends on Windows.',
     scanReasonsTitle: 'Detection Basis',
-    noBlockReasons: 'No blocking rules detected; this shortcut is currently active.',
+    noBlockReasons: 'No known blocking setting was detected. This does not verify that the shortcut works.',
     emptyListText: 'No matching shortcuts found',
     unnamedKey: 'Windows Shortcut',
 
     snapshotsTitle: 'Rollback Snapshots',
-    snapshotsSub: 'Original registry values and existence flags are captured before every change; restoring also creates a safety backup.',
+    snapshotsSub: 'Rollback only restores confirmed writes whose current values still match. Legacy snapshots are read-only.',
     snapshotUnit: (n) => `${n}`,
     noSnapshots: 'No snapshots yet. One will be created automatically on your first change.',
     restoreSnapshotBtn: 'Restore Snapshot',
+    restoreConfirmedOnly: 'Restore Confirmed Only',
+    snapshotLegacy: 'Legacy · Read Only',
+    snapshotNoWrites: 'No Confirmed Writes',
+    snapshotIncomplete: 'Incomplete · Read Only',
+    snapshotForeign: 'Different Device or User · Read Only',
 
     journalTitle: 'Audit Journal (Latest 30)',
     journalSub: 'Append-only log in journal.jsonl recording timestamps, snapshots, and errors.',
@@ -444,7 +474,7 @@ export const locales: Record<Lang, LocaleBundle> = {
 
     confirmUndoTitle: 'Restore Snapshot',
     confirmUndoAsk: (id) => `Restore registry values from snapshot ${id}?`,
-    confirmUndoNote: 'A backup snapshot of the current state will be saved first before restoring or deleting values.',
+    confirmUndoNote: 'Only confirmed writes are restored. If a later change conflicts, rollback stops and keeps the current settings.',
     confirmUndoRestart: 'Explorer will be restarted if required.',
 
     confirmAdminTitle: 'Restart as Administrator',

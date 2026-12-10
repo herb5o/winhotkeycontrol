@@ -16,18 +16,27 @@ import (
 )
 
 type memoryRegistry struct {
-	values     map[string]model.Value
-	writes     int
-	writeError error
+	values      map[string]model.Value
+	writes      int
+	writeError  error
+	readErrors  map[string]error
+	writeErrors map[string]error
 }
 
 func (m *memoryRegistry) GetValue(path, name string) (model.Value, bool, error) {
-	v, ok := m.values[(address{path, name}).key()]
+	key := (address{path, name}).key()
+	if err := m.readErrors[key]; err != nil {
+		return model.Value{}, false, err
+	}
+	v, ok := m.values[key]
 	return v, ok, nil
 }
 func (m *memoryRegistry) SetValue(path, name string, v model.Value) error {
 	if m.writeError != nil {
 		return m.writeError
+	}
+	if err := m.writeErrors[(address{path, name}).key()]; err != nil {
+		return err
 	}
 	m.writes++
 	m.values[(address{path, name}).key()] = v
@@ -69,7 +78,7 @@ func TestHotkeyApplyPreviewUndo(t *testing.T) {
 	req := model.ApplyRequest{EnableIDs: []string{"win-e-explorer", "win-h-voice"}, RestartExplorer: true, DryRun: true}
 	preview := e.Apply(req)
 	requireOK(t, preview)
-	if mem.writes != 0 || restarts != 0 || len(preview.PreviewChanges) != 1 || !strings.Contains(preview.PreviewChanges[0], `"ABEH"`) {
+	if mem.writes != 0 || restarts != 0 || len(preview.PreviewChanges) != 1 || !strings.Contains(preview.PreviewChanges[0], `"bBbAaEH"`) {
 		t.Fatalf("invalid preview: %+v", preview)
 	}
 	if _, err := os.Stat(e.snaps.Dir); !errors.Is(err, os.ErrNotExist) {
@@ -79,7 +88,7 @@ func TestHotkeyApplyPreviewUndo(t *testing.T) {
 	applied := e.Apply(req)
 	requireOK(t, applied)
 	current, _, _ := mem.GetValue(a.path, a.name)
-	if current.Type != "String" || string(current.Data) != `"ABEH"` || mem.writes != 1 || restarts != 1 {
+	if current.Type != "String" || string(current.Data) != `"bBbAaEH"` || mem.writes != 1 || restarts != 1 {
 		t.Fatalf("bad applied value: %+v, writes=%d restarts=%d", current, mem.writes, restarts)
 	}
 	undone := e.Undo(applied.SnapshotID, false)
@@ -130,8 +139,8 @@ func TestConcurrentBatchesDoNotLoseLetters(t *testing.T) {
 	}
 	wg.Wait()
 	a := address{reg.Advanced, reg.DisabledHotkeys}
-	if got := string(mem.values[a.key()].Data); got != `"EH"` {
-		t.Fatalf("got %s, want EH", got)
+	if got := string(mem.values[a.key()].Data); got != `"EH"` && got != `"HE"` {
+		t.Fatalf("got %s, want both E and H", got)
 	}
 }
 
@@ -199,5 +208,170 @@ func TestDefaultRegistryValueApplyAndUndo(t *testing.T) {
 	requireOK(t, e.Undo(applied.SnapshotID, false))
 	if _, exists := mem.values[defAddr.key()]; exists {
 		t.Fatal("default value was not deleted on undo")
+	}
+}
+
+func TestDisableDoesNotDeleteUnownedPolicy(t *testing.T) {
+	e, mem := fixture(t)
+	a := address{`HKCU\Software\Classes\ms-officeapp\Shell\Open\Command`, ""}
+	for _, v := range []string{`"custom"`, `"rundll32"`} {
+		mem.values[a.key()] = model.Value{Type: "String", Data: json.RawMessage(v)}
+		r := e.Apply(model.ApplyRequest{DisableIDs: []string{"win-office-key"}})
+		requireOK(t, r)
+		if got := string(mem.values[a.key()].Data); got != v || mem.writes != 0 || r.SnapshotID != "" {
+			t.Fatalf("unowned value changed: got=%s want=%s writes=%d", got, v, mem.writes)
+		}
+	}
+}
+
+func TestDisableRestoresRecordedPolicyBaseline(t *testing.T) {
+	e, mem := fixture(t)
+	a := address{`HKCU\Software\Classes\ms-officeapp\Shell\Open\Command`, ""}
+	mem.values[a.key()] = model.Value{Type: "String", Data: json.RawMessage(`"custom"`)}
+	requireOK(t, e.Apply(model.ApplyRequest{EnableIDs: []string{"win-office-key"}}))
+	disabled := e.Apply(model.ApplyRequest{DisableIDs: []string{"win-office-key"}})
+	requireOK(t, disabled)
+	if got := string(mem.values[a.key()].Data); got != `"custom"` {
+		t.Fatalf("did not restore original value: %s", got)
+	}
+	requireOK(t, e.Undo(disabled.SnapshotID, false))
+	requireOK(t, e.Apply(model.ApplyRequest{DisableIDs: []string{"win-office-key"}}))
+	if got := string(mem.values[a.key()].Data); got != `"custom"` {
+		t.Fatalf("undo did not restore ownership of the original value: %s", got)
+	}
+}
+
+func TestUndoKeepsUntouchedValuesAndRejectsConflicts(t *testing.T) {
+	e, mem := fixture(t)
+	a := address{`HKCU\Software\Classes\ms-officeapp\Shell\Open\Command`, ""}
+	mem.values[a.key()] = model.Value{Type: "String", Data: json.RawMessage(`"rundll32"`)}
+	r := e.Apply(model.ApplyRequest{EnableIDs: []string{"win-e-explorer", "win-office-key"}})
+	requireOK(t, r)
+	mem.values[a.key()] = model.Value{Type: "String", Data: json.RawMessage(`"later"`)}
+	requireOK(t, e.Undo(r.SnapshotID, false))
+	if got := string(mem.values[a.key()].Data); got != `"later"` {
+		t.Fatalf("undo changed an untouched value: %s", got)
+	}
+
+	r = e.Apply(model.ApplyRequest{EnableIDs: []string{"win-e-explorer", "win-office-key"}})
+	requireOK(t, r)
+	requireOK(t, e.Apply(model.ApplyRequest{EnableIDs: []string{"win-h-voice"}}))
+	writes := mem.writes
+	undo := e.Undo(r.SnapshotID, false)
+	if undo.Success || len(undo.Errors) == 0 || mem.writes != writes {
+		t.Fatalf("conflicting rollback must not write anything: %+v", undo)
+	}
+}
+
+func TestRollbackSkipsFailedWrites(t *testing.T) {
+	e, mem := fixture(t)
+	a := address{`HKCU\Software\Classes\ms-officeapp\Shell\Open\Command`, ""}
+	mem.writeErrors = map[string]error{a.key(): windows.ERROR_ACCESS_DENIED}
+	r := e.Apply(model.ApplyRequest{EnableIDs: []string{"win-e-explorer", "win-office-key"}})
+	if r.Success || !r.NeedAdmin || r.SnapshotID == "" {
+		t.Fatalf("expected partial write: %+v", r)
+	}
+	entries, err := e.ListJournal(1)
+	if err != nil || len(entries) != 1 || strings.Join(entries[0].Mods, ",") != "win-e-explorer" {
+		t.Fatalf("journal should only mark confirmed writes: %+v, %v", entries, err)
+	}
+	mem.values[a.key()] = model.Value{Type: "String", Data: json.RawMessage(`"later"`)}
+	requireOK(t, e.Undo(r.SnapshotID, false))
+	if got := string(mem.values[a.key()].Data); got != `"later"` {
+		t.Fatalf("rollback touched a failed write: %s", got)
+	}
+	if _, ok := mem.values[hotkeysAddress.key()]; ok {
+		t.Fatal("confirmed write was not rolled back")
+	}
+}
+
+func TestOverviewKeepsReadableModsWhenOneReadFails(t *testing.T) {
+	e, mem := fixture(t)
+	a := address{`HKCU\Software\Microsoft\Clipboard`, "EnableClipboardHistory"}
+	mem.readErrors = map[string]error{a.key(): errors.New("test read failure")}
+	mem.values[hotkeysAddress.key()] = model.Value{Type: "ExpandString", Data: json.RawMessage(`"eſ"`)}
+	ov, err := e.Overview()
+	if err != nil {
+		t.Fatal(err)
+	}
+	views := map[string]model.ModView{}
+	for _, m := range ov.Mods {
+		views[m.ID] = m
+	}
+	v := views["win-v-clipboard"]
+	if v.Status != "unknown" || len(v.Ops) != 1 || !strings.Contains(v.Ops[0].Error, "test read failure") {
+		t.Fatalf("bad unreadable view: %+v", v)
+	}
+	if views["win-e-explorer"].Status != "enabled" || views["win-s-search"].Status != "disabled" {
+		t.Fatal("unrelated read failed or non-ASCII character was treated as a hotkey")
+	}
+	requireOK(t, e.Apply(model.ApplyRequest{EnableIDs: []string{"win-h-voice"}}))
+	if got := string(mem.values[hotkeysAddress.key()].Data); got != `"eſH"` {
+		t.Fatalf("editing H should preserve unrelated characters, got %s", got)
+	}
+}
+
+func TestUndoRejectsSameBytesFromNewerWrite(t *testing.T) {
+	e, mem := fixture(t)
+	a := address{`HKCU\Software\Classes\ms-officeapp\Shell\Open\Command`, ""}
+	on := model.ApplyRequest{EnableIDs: []string{"win-office-key"}}
+	first := e.Apply(on)
+	requireOK(t, first)
+	requireOK(t, e.Apply(model.ApplyRequest{DisableIDs: []string{"win-office-key"}}))
+	mem.values[a.key()] = model.Value{Type: "String", Data: json.RawMessage(`"new-original"`)}
+	next := e.Apply(on)
+	requireOK(t, next)
+	if r := e.Undo(first.SnapshotID, false); r.Success || mem.writes != 3 {
+		t.Fatalf("stale undo must not touch a newer write with the same bytes: %+v", r)
+	}
+	requireOK(t, e.Undo(next.SnapshotID, false))
+	if got := string(mem.values[a.key()].Data); got != `"new-original"` {
+		t.Fatalf("did not restore the latest original: %s", got)
+	}
+}
+
+func TestUndoFollowsRestoredWriteLineage(t *testing.T) {
+	e, mem := fixture(t)
+	first := e.Apply(model.ApplyRequest{EnableIDs: []string{"win-e-explorer"}})
+	requireOK(t, first)
+	second := e.Apply(model.ApplyRequest{EnableIDs: []string{"win-h-voice"}})
+	requireOK(t, second)
+	requireOK(t, e.Undo(second.SnapshotID, false))
+	requireOK(t, e.Undo(first.SnapshotID, false))
+	if _, exists := mem.values[hotkeysAddress.key()]; exists {
+		t.Fatal("sequential undo did not reach the original absence")
+	}
+}
+
+func TestUndoRecoversConfirmedRowsAfterInterruption(t *testing.T) {
+	e, mem := fixture(t)
+	r := e.Apply(model.ApplyRequest{EnableIDs: []string{"win-e-explorer", "win-office-key"}})
+	requireOK(t, r)
+	saved, err := e.snaps.Load(r.SnapshotID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	saved.Values[1].WriteStatus = model.WritePending
+	if err := e.snaps.Update(saved); err != nil {
+		t.Fatal(err)
+	}
+	summaries, err := e.ListSnapshots()
+	if err != nil || len(summaries) != 1 || summaries[0].RestoreStatus != "partial" {
+		t.Fatalf("expected confirmed rows to be recoverable: %+v, %v", summaries, err)
+	}
+	undo := e.Undo(r.SnapshotID, false)
+	requireOK(t, undo)
+	if mem.writes != 3 || !strings.Contains(strings.Join(undo.Logs, "\n"), "ms-officeapp") {
+		t.Fatalf("pending row was not skipped and reported: %+v", undo)
+	}
+}
+
+func TestUndoRejectsOtherProfileSnapshot(t *testing.T) {
+	e, mem := fixture(t)
+	r := e.Apply(model.ApplyRequest{EnableIDs: []string{"win-e-explorer"}})
+	requireOK(t, r)
+	e.snaps.Profile = "different-profile"
+	if undo := e.Undo(r.SnapshotID, false); undo.Success || mem.writes != 1 {
+		t.Fatalf("must not apply values from another profile: %+v", undo)
 	}
 }

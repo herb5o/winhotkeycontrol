@@ -30,7 +30,9 @@ type ShortcutState = ShortcutScan['shortcuts'][number]
 
 type TabName = 'mods' | 'history' | 'settings'
 type FilterName = 'all' | 'blocked' | 'active' | 'policy' | 'az'
-type LiveStatus = 'blocked' | 'restricted' | 'partial' | 'active' | 'unknown'
+type LiveStatus = 'blocked' | 'restricted' | 'active' | 'unknown'
+type BatchDirection = 'enable' | 'disable'
+type DataSection = 'overview' | 'scan' | 'snapshots' | 'journal'
 
 interface UnifiedItem {
   itemId: string
@@ -93,6 +95,7 @@ let scanData: ShortcutScan | null = null
 let snapshotsData: SnapshotSummary[] = []
 let journalData: JournalEntry[] = []
 let cachedUnifiedItems: UnifiedItem[] = []
+const loadErrors: Partial<Record<DataSection, string>> = {}
 
 function t() {
   return locales[currentLang]
@@ -406,23 +409,11 @@ function modMapByKey(): Map<string, Mod> {
   return map
 }
 
-function resolveModLiveStatus(m: Mod, scan: ShortcutState | null): LiveStatus {
-  if (m.status === 'enabled') return 'blocked'
-  if (m.status === 'partial') return 'partial'
-  if (scan) {
-    if (scan.status === 'blocked') return 'blocked'
-    if (scan.status === 'restricted') return 'restricted'
-    if (scan.status === 'unknown') return 'unknown'
-  }
-  if (m.id === 'no-win-keys' && scanData?.noWinKeys === 'on') return 'blocked'
-  return 'active'
-}
-
-function resolveScanStatus(s: ShortcutState): LiveStatus {
-  if (s.status === 'blocked') return 'blocked'
-  if (s.status === 'restricted') return 'restricted'
-  if (s.status === 'unknown') return 'unknown'
-  return 'active'
+function resolveScanStatus(scan: ShortcutState | null): LiveStatus {
+  if (!scan || scan.status === 'unknown') return 'unknown'
+  if (scan.status === 'blocked') return 'blocked'
+  if (scan.status === 'restricted') return 'restricted'
+  return scan.status === 'clear' ? 'active' : 'unknown'
 }
 
 function statusDisplay(status: LiveStatus): { text: string; pillClass: string; dotClass: string } {
@@ -432,8 +423,6 @@ function statusDisplay(status: LiveStatus): { text: string; pillClass: string; d
       return { text: L.statusBlocked, pillClass: 'pill-ok', dotClass: 'is-enabled' }
     case 'restricted':
       return { text: L.statusRestricted, pillClass: 'pill-warn', dotClass: 'is-partial' }
-    case 'partial':
-      return { text: L.statusPartial, pillClass: 'pill-warn', dotClass: 'is-partial' }
     case 'unknown':
       return { text: L.statusUnknown, pillClass: 'pill-bad', dotClass: '' }
     default:
@@ -458,7 +447,7 @@ function buildUnifiedItems(): UnifiedItem[] {
           desc: loc.desc,
           mod: m,
           scan: s,
-          liveStatus: resolveModLiveStatus(m, s),
+          liveStatus: resolveScanStatus(s),
           policy: isPolicyMod(m),
         }
       }
@@ -486,14 +475,14 @@ function buildUnifiedItems(): UnifiedItem[] {
       desc: loc.desc,
       mod: m,
       scan,
-      liveStatus: resolveModLiveStatus(m, scan),
+      liveStatus: resolveScanStatus(scan),
       policy: isPolicyMod(m),
     }
   })
 
   return items.filter((item) => {
     if (currentFilter === 'blocked') {
-      return item.liveStatus === 'blocked' || item.liveStatus === 'restricted' || item.liveStatus === 'partial'
+      return item.liveStatus === 'blocked' || item.liveStatus === 'restricted'
     }
     if (currentFilter === 'active') return item.liveStatus === 'active'
     if (currentFilter === 'policy') return item.policy
@@ -517,36 +506,32 @@ function getFilteredItems(): UnifiedItem[] {
 // ---- 渲染：顶栏与检测条 ----
 function renderTopAndTelemetry() {
   const L = t()
-  if (!overviewData) return
-
   const adminBadge = byID('adminBadge')
-  adminBadge.textContent = overviewData.isAdmin ? L.adminBadge : L.userBadge
-  adminBadge.className = `pill ${overviewData.isAdmin ? 'pill-ok' : 'pill-info'}`
-  byID<HTMLButtonElement>('adminBtn').hidden = overviewData.isAdmin
+  adminBadge.textContent = overviewData ? (overviewData.isAdmin ? L.adminBadge : L.userBadge) : L.statusUnknown
+  adminBadge.className = `pill ${overviewData?.isAdmin ? 'pill-ok' : 'pill-info'}`
+  byID<HTMLButtonElement>('adminBtn').hidden = !overviewData || overviewData.isAdmin
 
-  const dh = overviewData.disabledHotkeys
-  const dhText = dh || L.emptyValue
+  const dhText = scanData?.disabledHotkeysKnown ? (scanData.disabledHotkeys || L.emptyValue) : L.statusUnknown
   const dhBadge = byID('dhBadge')
   dhBadge.textContent = `${L.disabledHotkeysPrefix}: ${dhText}`
-  dhBadge.title = `${L.disabledHotkeysPrefix}: ${dhText}`
+  dhBadge.title = dhBadge.textContent
 
-  byID('dataDirText').textContent = `${L.dataDirPrefix}${overviewData.dataDir}`
-  byID('dataDirText').title = overviewData.dataDir
+  byID('dataDirText').textContent = overviewData ? `${L.dataDirPrefix}${overviewData.dataDir}` : (loadErrors.overview ? L.statusUnknown : L.connectingText)
+  byID('dataDirText').title = overviewData?.dataDir ?? loadErrors.overview ?? ''
 
-  const mods = overviewData.mods ?? []
+  const mods = overviewData?.mods ?? []
   const sMap = scanMapByKey()
-  const unifiedMods = mods.map((m) => resolveModLiveStatus(m, sMap.get(m.keyLabel.toUpperCase()) ?? null))
-  const blockedModCount = unifiedMods.filter((st) => st === 'blocked' || st === 'restricted' || st === 'partial').length
-  const activeModCount = unifiedMods.filter((st) => st === 'active').length
+  const statuses = mods.map((m) => resolveScanStatus(sMap.get(m.keyLabel.toUpperCase()) ?? null))
+  const blockedModCount = statuses.filter((st) => st === 'blocked' || st === 'restricted').length
+  const activeModCount = statuses.filter((st) => st === 'active').length
 
-  byID('tabModsCount').textContent = `${blockedModCount}/${mods.length}`
-  byID('tabSnapCount').textContent = String(overviewData.snapshotCount)
-
+  byID('tabModsCount').textContent = loadErrors.overview ? '—' : `${blockedModCount}/${mods.length}`
+  byID('tabSnapCount').textContent = loadErrors.snapshots ? '—' : String(snapshotsData.length)
   byID('cntAll').textContent = String(mods.length)
   byID('cntBlocked').textContent = String(blockedModCount)
   byID('cntActive').textContent = String(activeModCount)
   byID('cntPolicy').textContent = String(mods.filter(isPolicyMod).length)
-  byID('cntAZ').textContent = String(scanData?.shortcuts?.length ?? 26)
+  byID('cntAZ').textContent = String(scanData?.shortcuts?.length ?? 0)
 
   // 检测横幅
   if (scanData) {
@@ -554,21 +539,16 @@ function renderTopAndTelemetry() {
       scanData.noWinKeys === 'on' ? L.scanNoWinOn : scanData.noWinKeys === 'off' ? L.scanNoWinOff : L.scanNoWinUnknown
     byID('valScanDh').textContent = scanData.disabledHotkeysKnown ? (scanData.disabledHotkeys || L.emptyValue) : L.scanNoWinUnknown
 
-    const counts = { blocked: 0, restricted: 0, active: 0 }
-    for (const s of scanData.shortcuts ?? []) {
-      const st = resolveScanStatus(s)
-      if (st === 'blocked') counts.blocked++
-      else if (st === 'restricted') counts.restricted++
-      else if (st === 'active') counts.active++
-    }
-    byID('valScanSummary').textContent = currentLang === 'en'
-      ? `${L.statusBlocked} ${counts.blocked} · ${L.statusRestricted} ${counts.restricted} · ${L.statusActive} ${counts.active}`
-      : `已屏蔽 ${counts.blocked} · 受限 ${counts.restricted} · 生效中 ${counts.active}`
-
-    const warnings = scanData.warnings ?? []
-    byID('scanWarnBox').hidden = warnings.length === 0
-    byID('scanWarnList').replaceChildren(...warnings.map((w) => el('li', '', w)))
+    const counts = { blocked: 0, restricted: 0, active: 0, unknown: 0 }
+    for (const s of scanData.shortcuts ?? []) counts[resolveScanStatus(s)]++
+    byID('valScanSummary').textContent = `${L.statusBlocked} ${counts.blocked} · ${L.statusRestricted} ${counts.restricted} · ${L.statusActive} ${counts.active} · ${L.statusUnknown} ${counts.unknown}`
   }
+  else {
+    for (const id of ['valScanNoWin', 'valScanDh', 'valScanSummary']) byID(id).textContent = L.statusUnknown
+  }
+  const warnings = loadErrors.scan ? [L.loadFailed(L.filterAZ, loadErrors.scan)] : scanData?.warnings ?? []
+  byID('scanWarnBox').hidden = warnings.length === 0
+  byID('scanWarnList').replaceChildren(...warnings.map((w) => el('li', '', w)))
 }
 
 // ---- 渲染：统一列表 ----
@@ -576,8 +556,10 @@ function renderModList() {
   const L = t()
   const listEl = byID('modList')
   const visible = getFilteredItems()
+  const overviewError = loadErrors.overview
+  const warning = overviewError ? [el('div', 'alert alert-warn', L.loadFailed(L.tabMods, overviewError))] : []
   if (!visible.length) {
-    listEl.replaceChildren(el('div', 'list-empty', L.emptyListText))
+    listEl.replaceChildren(...warning, el('div', 'list-empty', L.emptyListText))
     updateBatchButtons()
     return
   }
@@ -591,7 +573,7 @@ function renderModList() {
     row.setAttribute('role', 'option')
     row.setAttribute('aria-selected', String(it.itemId === activeItemID))
 
-    if (it.mod) {
+    if (it.mod && it.mod.status !== 'unknown') {
       const modRef = it.mod
       const cb = document.createElement('input')
       cb.type = 'checkbox'
@@ -614,7 +596,8 @@ function renderModList() {
 
     const text = el('div', 'mod-row-text')
     const titleSpan = el('span', 'mod-row-title', it.title)
-    text.append(titleSpan, el('span', 'mod-row-id', it.mod ? it.mod.id : it.keyLabel))
+    const subtitle = it.mod ? `${it.mod.id} · ${ruleStatusText(it.mod)}` : it.keyLabel
+    text.append(titleSpan, el('span', 'mod-row-id', subtitle))
 
     const statusPill = el('span', `pill ${disp.pillClass}`, disp.text)
     row.append(dot, keycap, text, statusPill)
@@ -627,8 +610,18 @@ function renderModList() {
     return row
   })
 
-  listEl.replaceChildren(...rows)
+  listEl.replaceChildren(...warning, ...rows)
   updateBatchButtons()
+}
+
+function ruleStatusText(mod: Mod): string {
+  const L = t()
+  switch (mod.status) {
+    case 'enabled': return L.ruleConfigured
+    case 'partial': return L.statusPartial
+    case 'disabled': return L.ruleNotConfigured
+    default: return L.ruleUnknown
+  }
 }
 
 function updateBatchButtons() {
@@ -639,7 +632,7 @@ function updateBatchButtons() {
   byID<HTMLButtonElement>('enableBatchBtn').disabled = n === 0 || busy
   byID<HTMLButtonElement>('disableBatchBtn').disabled = n === 0 || busy
 
-  const selectable = getFilteredItems().filter((it) => it.mod !== null)
+  const selectable = getFilteredItems().filter((it) => it.mod && it.mod.status !== 'unknown')
   const allChecked = selectable.length > 0 && selectable.every((it) => checkedIDs.has(it.mod!.id))
   byID('selectAllBtn').textContent = allChecked ? L.cancelSelect : L.selectAll
   byID<HTMLButtonElement>('selectAllBtn').disabled = selectable.length === 0
@@ -667,7 +660,7 @@ function renderDetail() {
   keycap.className = `keycap keycap-lg ${item.liveStatus === 'blocked' ? 'is-on' : ''}`
 
   byID('detailTitle').textContent = item.title
-  byID('detailId').textContent = item.mod ? item.mod.id : item.keyLabel
+  byID('detailId').textContent = item.mod ? `${item.mod.id} · ${ruleStatusText(item.mod)}` : item.keyLabel
 
   const disp = statusDisplay(item.liveStatus)
   const stPill = byID('detailStatusPill')
@@ -694,10 +687,10 @@ function renderDetail() {
       const row = el('div', 'op-row')
       const head = el('div', 'op-head')
       head.append(
-        el('span', `pill ${op.hit ? 'pill-ok' : ''}`, op.hit ? L.opHit : L.opMiss),
+        el('span', `pill ${op.error ? 'pill-bad' : op.hit ? 'pill-ok' : ''}`, op.error ? L.statusUnknown : op.hit ? L.opHit : L.opMiss),
         el('span', 'op-detail', translateOpDetail(op.detail, currentLang)),
       )
-      row.append(head, el('div', 'op-live', `${L.opCurrentVal} = ${translateLiveValue(op.live, currentLang)}`))
+      row.append(head, el('div', 'op-live', op.error || `${L.opCurrentVal} = ${translateLiveValue(op.live, currentLang)}`))
       return row
     })
 
@@ -713,7 +706,7 @@ function renderDetail() {
     }
     opsBox.replaceChildren(...opNodes)
 
-    actionCard.hidden = false
+    actionCard.hidden = mod.status === 'unknown'
     const toggleBtn = byID<HTMLButtonElement>('detailToggleBtn')
     const isOn = mod.status === 'enabled'
     toggleBtn.textContent = isOn ? L.btnRestoreDefault : (item.policy ? L.btnDisableFeature : L.btnBlockShortcut)
@@ -750,7 +743,7 @@ function renderDetail() {
         return row
       }))
     } else {
-      opsBox.replaceChildren(el('p', 'muted-text', L.noBlockReasons))
+      opsBox.replaceChildren(el('p', 'muted-text', item.liveStatus === 'active' ? L.noBlockReasons : L.statusUnknown))
     }
   }
 }
@@ -758,9 +751,11 @@ function renderDetail() {
 // ---- 渲染：快照与账本 ----
 function renderHistoryView() {
   const L = t()
-  byID('snapTotalBadge').textContent = L.snapshotUnit(snapshotsData.length)
+  byID('snapTotalBadge').textContent = loadErrors.snapshots ? '—' : L.snapshotUnit(snapshotsData.length)
   const snapList = byID('snapshotList')
-  if (!snapshotsData.length) {
+  if (loadErrors.snapshots) {
+    snapList.replaceChildren(el('div', 'alert alert-warn', L.loadFailed(L.snapshotsTitle, loadErrors.snapshots)))
+  } else if (!snapshotsData.length) {
     snapList.replaceChildren(el('div', 'list-empty', L.noSnapshots))
   } else {
     snapList.replaceChildren(...snapshotsData.map((s) => {
@@ -771,10 +766,19 @@ function renderHistoryView() {
         el('code', '', s.snapshotId),
         el('div', 'history-meta', `${formatTime(s.createdAt)} · ${s.tag}`),
       )
-      const restoreBtn = el('button', 'btn btn-xs btn-amber', L.restoreSnapshotBtn)
-      restoreBtn.type = 'button'
-      restoreBtn.addEventListener('click', () => void handleUndo(s.snapshotId))
-      top.append(titleWrap, restoreBtn)
+      if (s.restoreStatus === 'ready' || s.restoreStatus === 'partial') {
+        const label = s.restoreStatus === 'partial' ? L.restoreConfirmedOnly : L.restoreSnapshotBtn
+        const restoreBtn = el('button', 'btn btn-xs btn-amber', label)
+        restoreBtn.type = 'button'
+        restoreBtn.addEventListener('click', () => void handleUndo(s.snapshotId))
+        top.append(titleWrap, restoreBtn)
+      } else {
+        const reason = s.restoreStatus === 'legacy' ? L.snapshotLegacy
+          : s.restoreStatus === 'empty' ? L.snapshotNoWrites
+          : s.restoreStatus === 'foreign' ? L.snapshotForeign
+          : L.snapshotIncomplete
+        top.append(titleWrap, el('span', 'pill pill-warn', reason))
+      }
       card.append(top)
 
       if (s.mods?.length) {
@@ -787,7 +791,9 @@ function renderHistoryView() {
   }
 
   const jList = byID('journalList')
-  if (!journalData.length) {
+  if (loadErrors.journal) {
+    jList.replaceChildren(el('div', 'alert alert-warn', L.loadFailed(L.journalTitle, loadErrors.journal)))
+  } else if (!journalData.length) {
     jList.replaceChildren(el('div', 'list-empty', L.noJournal))
   } else {
     jList.replaceChildren(...journalData.map((e) => {
@@ -814,11 +820,9 @@ function renderHistoryView() {
 function renderSettingsView() {
   byID<HTMLSelectElement>('langSelect').value = currentLang
   byID<HTMLSelectElement>('themeSelect').value = currentTheme
-  if (overviewData) {
-    const pathEl = byID('valSettingsDataDir')
-    pathEl.textContent = overviewData.dataDir
-    pathEl.title = overviewData.dataDir
-  }
+  const pathEl = byID('valSettingsDataDir')
+  pathEl.textContent = overviewData?.dataDir ?? (loadErrors.overview ? t().statusUnknown : '—')
+  pathEl.title = overviewData?.dataDir ?? loadErrors.overview ?? ''
 }
 
 function renderAll() {
@@ -832,23 +836,31 @@ function renderAll() {
 
 // ---- 业务动作 ----
 async function refreshAll() {
-  const [ov, scan, snaps, jnl] = await Promise.all([
+  const [ov, scan, snaps, jnl] = await Promise.allSettled([
     GetOverview(),
     ScanShortcutStatus(),
     ListSnapshots(),
     ListJournal(30),
   ])
-  overviewData = ov
-  scanData = scan
-  snapshotsData = snaps ?? []
-  journalData = jnl ?? []
+  function data<T>(section: DataSection, result: PromiseSettledResult<T>): T | null {
+    if (result.status === 'rejected') {
+      loadErrors[section] = String(result.reason)
+      return null
+    }
+    delete loadErrors[section]
+    return result.value
+  }
+  overviewData = data('overview', ov)
+  scanData = data('scan', scan)
+  snapshotsData = data('snapshots', snaps) ?? []
+  journalData = data('journal', jnl) ?? []
 
-  const validIDs = new Set((ov.mods ?? []).map((m) => m.id))
+  const validIDs = new Set(overviewData?.mods.filter((m) => m.status !== 'unknown').map((m) => m.id) ?? [])
   for (const id of checkedIDs) {
     if (!validIDs.has(id)) checkedIDs.delete(id)
   }
-
   renderAll()
+  return Object.keys(loadErrors).length === 0
 }
 
 async function runApply(enableIds: string[], disableIds: string[], dryRun: boolean) {
@@ -883,7 +895,7 @@ async function runApply(enableIds: string[], disableIds: string[], dryRun: boole
   if (dryRun || !res.success || res.needAdmin) {
     showActionDialog(dryRun ? L.previewTitle : L.actionResultTitle, res, dryRun)
   } else if (!res.snapshotId) {
-    pushToast(L.toastNoChanges, 'info')
+    pushToast(L.toastNoChanges, 'info', () => showActionDialog(L.actionDetailTitle, res))
   } else {
     pushToast(
       L.toastSaved(res.snapshotId),
@@ -912,6 +924,8 @@ async function handleUndo(snapshotID: string) {
     const res = await UndoSnapshot(snapshotID, restartExplorer)
     if (!res.success || res.needAdmin) {
       showActionDialog(L.undoResultTitle, res)
+    } else if (!res.snapshotId) {
+      pushToast(L.toastNoChanges, 'info')
     } else {
       pushToast(L.toastUndone(snapshotID), 'ok', () => showActionDialog(L.undoDetailTitle, res))
     }
@@ -972,21 +986,35 @@ document.querySelectorAll<HTMLButtonElement>('.chip').forEach((chip) => {
 })
 
 byID('selectAllBtn').addEventListener('click', () => {
-  const selectable = getFilteredItems().filter((it) => it.mod !== null)
+  const selectable = getFilteredItems().filter((it) => it.mod && it.mod.status !== 'unknown')
   const allChecked = selectable.length > 0 && selectable.every((it) => checkedIDs.has(it.mod!.id))
   if (allChecked) selectable.forEach((it) => checkedIDs.delete(it.mod!.id))
   else selectable.forEach((it) => checkedIDs.add(it.mod!.id))
   renderModList()
 })
 
+function runBatch(direction: BatchDirection, dryRun: boolean, ids = [...checkedIDs]) {
+  return direction === 'enable' ? runApply(ids, [], dryRun) : runApply([], ids, dryRun)
+}
+
 byID('previewBatchBtn').addEventListener('click', () => void runTask(async () => {
+  const L = t()
   const ids = [...checkedIDs]
-  const enableIds = ids.filter((id) => overviewData?.mods.find((m) => m.id === id)?.status !== 'enabled')
-  const disableIds = ids.filter((id) => overviewData?.mods.find((m) => m.id === id)?.status === 'enabled')
-  await runApply(enableIds, disableIds, true)
+  if (!ids.length) return
+  const direction = await askModalChoice<BatchDirection | null>(
+    L.previewBatch,
+    [el('p', 'detail-desc', L.previewChooseDirection)],
+    [
+      { label: L.enableBatch, className: 'btn btn-primary', value: 'enable' },
+      { label: L.disableBatch, className: 'btn', value: 'disable' },
+      { label: L.modalCancel, className: 'btn', value: null, focus: true },
+    ],
+    null,
+  )
+  if (direction) await runBatch(direction, true, ids)
 }))
-byID('enableBatchBtn').addEventListener('click', () => void runTask(() => runApply([...checkedIDs], [], false)))
-byID('disableBatchBtn').addEventListener('click', () => void runTask(() => runApply([], [...checkedIDs], false)))
+byID('enableBatchBtn').addEventListener('click', () => void runTask(() => runBatch('enable', false)))
+byID('disableBatchBtn').addEventListener('click', () => void runTask(() => runBatch('disable', false)))
 
 byID('detailToggleBtn').addEventListener('click', () => void runTask(async () => {
   const item = cachedUnifiedItems.find((it) => it.itemId === activeItemID)
@@ -1003,13 +1031,11 @@ byID('detailPreviewBtn').addEventListener('click', () => void runTask(async () =
 }))
 
 byID('rescanBtn').addEventListener('click', () => void runTask(async () => {
-  await refreshAll()
-  pushToast(t().toastRefreshed, 'ok')
+  if (await refreshAll()) pushToast(t().toastRefreshed, 'ok')
 }))
 
 byID('refreshBtn').addEventListener('click', () => void runTask(async () => {
-  await refreshAll()
-  pushToast(t().toastRefreshed, 'ok')
+  if (await refreshAll()) pushToast(t().toastRefreshed, 'ok')
 }))
 
 byID('adminBtn').addEventListener('click', () => void triggerAdminRestart())
@@ -1077,4 +1103,4 @@ window.addEventListener('keydown', (e) => {
 
 // ---- 启动 ----
 initPreferences()
-void runTask(refreshAll)
+void runTask(async () => { await refreshAll() })

@@ -99,17 +99,39 @@ type Snapshot struct {
 	Machine    string          `json:"machine"`
 	User       string          `json:"user"`
 	OS         string          `json:"os"`
+	Profile    string          `json:"profile,omitempty"`
 	Mods       []string        `json:"mods"`
 	Values     []SnapshotValue `json:"values"`
 }
 
 type SnapshotValue struct {
-	Kind    string          `json:"kind"`
-	Path    string          `json:"path"`
-	Name    string          `json:"name"`
-	Type    string          `json:"type"`
-	Data    json.RawMessage `json:"data"`
+	Kind          string          `json:"kind"`
+	Path          string          `json:"path"`
+	Name          string          `json:"name"`
+	Type          string          `json:"type"`
+	Data          json.RawMessage `json:"data"`
+	Existed       bool            `json:"existed"`
+	After         *RegistryState  `json:"after,omitempty"`
+	WriteStatus   string          `json:"writeStatus,omitempty"`
+	BeforeOwner   *ValueOwner     `json:"beforeOwner,omitempty"`
+	AfterOwner    *ValueOwner     `json:"afterOwner,omitempty"`
+	BeforeWriteID string          `json:"beforeWriteId,omitempty"`
+	// An explicit ID (possibly empty) means a rollback restored an earlier state.
+	// Nil means this write creates a new state identified by the snapshot ID.
+	AfterWriteID *string  `json:"afterWriteId,omitempty"`
+	ModIDs       []string `json:"modIds,omitempty"`
+}
+
+type RegistryState struct {
 	Existed bool            `json:"existed"`
+	Type    string          `json:"type,omitempty"`
+	Data    json.RawMessage `json:"data,omitempty"`
+}
+
+// ValueOwner records the original value for a confirmed policy write.
+type ValueOwner struct {
+	ModIDs   []string      `json:"modIds"`
+	Original RegistryState `json:"original"`
 }
 
 type JournalEntry struct {
@@ -149,6 +171,7 @@ type OpLive struct {
 	Detail string `json:"detail"`
 	Hit    bool   `json:"hit"`
 	Live   string `json:"live"`
+	Error  string `json:"error,omitempty"`
 }
 
 type Overview struct {
@@ -192,11 +215,18 @@ type ActionResult struct {
 	Logs           []string `json:"logs"`
 }
 
+const (
+	WritePending = "pending"
+	WriteDone    = "written"
+	WriteFailed  = "failed"
+)
+
 type SnapshotSummary struct {
-	SnapshotID string   `json:"snapshotId"`
-	Tag        string   `json:"tag"`
-	CreatedAt  string   `json:"createdAt"`
-	Mods       []string `json:"mods"`
+	SnapshotID    string   `json:"snapshotId"`
+	Tag           string   `json:"tag"`
+	CreatedAt     string   `json:"createdAt"`
+	Mods          []string `json:"mods"`
+	RestoreStatus string   `json:"restoreStatus"`
 }
 
 type DoctorItem struct {

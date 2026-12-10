@@ -12,6 +12,16 @@ func IsAdmin() bool {
 	return windows.GetCurrentProcessToken().IsElevated()
 }
 
+// RegistryProfile identifies the HKCU being edited, including in portable mode.
+func RegistryProfile() string {
+	user, err := windows.GetCurrentProcessToken().GetTokenUser()
+	host, hostErr := os.Hostname()
+	if err != nil || hostErr != nil {
+		return ""
+	}
+	return strings.ToLower(host) + "/" + user.User.Sid.String()
+}
+
 func IdentifyOS() string {
 	v := windows.RtlGetVersion()
 	return fmt.Sprintf("Windows %d.%d (build %d)", v.MajorVersion, v.MinorVersion, v.BuildNumber)

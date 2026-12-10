@@ -4,15 +4,15 @@
 
 A lightweight, zero-background, rollback-safe tool to disable built-in Windows `Win+*` shortcuts, built with Go and Wails.
 
-Windows reserves many `Win+letter` combinations (such as `Win+S`, `Win+E`, `Win+R`, and `Win+C`), which often conflict with custom launchers or personal workflows. **winhotkeyctl** gives you a clean GUI to inspect active shortcut states, disable specific shortcuts or related system policies on demand, and revert any change via automatic snapshots — **no background process or resident hook required; close the app right after applying**.
+Windows reserves many `Win+letter` combinations (such as `Win+S`, `Win+E`, `Win+R`, and `Win+C`), which often conflict with custom launchers or personal workflows. **winhotkeyctl** lets you inspect and change shortcut configuration, with automatic snapshots — **no background process or resident hook required**.
 
 ---
 
 ## Features
 
-- **Unified Disabling & A–Z Detection**: View live status for all `Win+A` – `Win+Z` keys (`Active` / `Blocked` / `Policy Restricted`) alongside configurable rules, with search, filters, and batch actions.
+- **A–Z Detection & Shortcut Rules**: Review inferred status for `Win+A` – `Win+Z` and see separately which rules match the registry. Detection reads the current user's settings rather than simulating key presses.
 - **Shortcut Block vs. System Feature**: Clearly separates pure key-blocking rules from policy rules that disable underlying Windows features (highlighted in red).
-- **Automatic Snapshots & Rollback**: Backs up target registry values and existence flags before every change, with Dry-Run diff preview, an append-only audit journal, and one-click snapshot restore.
+- **Automatic Snapshots & Rollback**: Stores original values before writing and identifies confirmed writes. Rollback stops on conflicting later changes. Legacy and unconfirmed snapshots remain visible but are read-only. Batch preview can show either enabling or disabling.
 - **Diagnostics & Offline Reports**: Built-in environment check and offline HTML report export.
 - **Bilingual & Dual Theme**: Instant **简体中文 / English** language switching and **Dark / Light** themes in Settings.
 
@@ -23,8 +23,8 @@ Windows reserves many `Win+letter` combinations (such as `Win+S`, `Win+E`, `Win+
 **winhotkeyctl** uses standard Windows `HKCU` registry settings with no background keyboard hook processes:
 
 1. **Single-Key Blocking (`DisabledHotkeys`)**: Updates the `DisabledHotkeys` string under `HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced` by adding/removing characters (and deletes the value when empty).
-2. **Feature / Policy Rules**: Writes or removes the corresponding `HKCU` policy values for global or feature-level controls (`NoWinKeys`, `DisableLockWorkstation`, `AllowGameBar`, `EnableClipboardHistory`, `TurnOffWindowsCopilot`).
-3. **Applying & Elevation**: `winhotkeyctl.exe` automatically requests Administrator elevation via UAC at startup so protected `Policies\` registry writes succeed out of the box, and restarts the current user's `explorer.exe` when needed so desktop shortcut changes take effect immediately.
+2. **Feature / Policy Rules**: Updates the corresponding `HKCU` settings. Disabling only restores values this app wrote and whose originals can be verified; otherwise it leaves the current values unchanged.
+3. **Applying & Elevation**: Runs as the current user by default, with a manual restart-as-administrator option. You can restart Explorer after changes; some rules require signing out and back in.
 4. **Packaging**: Built-in rules (`mods/*.json`) and frontend assets (Vite + TypeScript) are embedded into a single binary via `//go:embed` and rendered through Windows' built-in Edge WebView2 via Wails v2.
 
 > [!NOTE]

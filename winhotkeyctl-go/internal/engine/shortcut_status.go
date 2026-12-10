@@ -68,7 +68,7 @@ func (e *Engine) ScanShortcutStatus() model.ShortcutScan {
 			if !result.DisabledHotkeysKnown {
 				unknown = true
 				row.Reasons = append(row.Reasons, "无法读取 DisabledHotkeys")
-			} else if strings.IndexByte(letters, ch) >= 0 || strings.IndexByte(letters, ch+('a'-'A')) >= 0 {
+			} else if hasHotkey(letters, ch) {
 				row.Status = "blocked"
 				row.Reasons = append(row.Reasons, "DisabledHotkeys 含字母 "+string(ch))
 			}
