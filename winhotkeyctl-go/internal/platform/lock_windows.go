@@ -24,6 +24,8 @@ func LockStorage(dir string) (func(), error) {
 	return lockFile(filepath.Join(dir, ".operation.lock"))
 }
 
+func IsOperationBusy(err error) bool { return errors.Is(err, windows.ERROR_LOCK_VIOLATION) }
+
 func lockFile(path string) (func(), error) {
 	f, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR, 0600)
 	if err != nil {
@@ -34,10 +36,7 @@ func lockFile(path string) (func(), error) {
 	err = windows.LockFileEx(handle, windows.LOCKFILE_EXCLUSIVE_LOCK|windows.LOCKFILE_FAIL_IMMEDIATELY, 0, 1, 0, &offset)
 	if err != nil {
 		f.Close()
-		if errors.Is(err, windows.ERROR_LOCK_VIOLATION) {
-			return nil, fmt.Errorf("另一个 winhotkeyctl 窗口正在操作，请稍后重试")
-		}
-		return nil, err
+		return nil, fmt.Errorf("lock %s: %w", path, err)
 	}
 	return func() {
 		_ = windows.UnlockFileEx(handle, 0, 1, 0, &offset)

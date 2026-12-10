@@ -86,7 +86,7 @@ func (v stored) text() string {
 
 func (v stored) formatted() string {
 	if !v.exists {
-		return v.text()
+		return "" // Empty denotes a missing value; existing values include their type.
 	}
 	return fmt.Sprintf("%s (%s)", v.value.Data, v.value.Type)
 }
@@ -214,12 +214,26 @@ type target struct {
 }
 
 func newResult() model.ActionResult {
-	return model.ActionResult{Restarted: "none", Errors: []string{}, Logs: []string{}}
+	return model.ActionResult{Restarted: "none", Errors: []model.Notice{}, Logs: []model.Notice{}}
 }
 
-func recordError(r *model.ActionResult, a address, err error) {
-	r.Errors = append(r.Errors, err.Error())
-	r.NeedAdmin = r.NeedAdmin || reg.NeedsAdmin(a.path, err)
+func notice(code string, args ...string) model.Notice {
+	return model.Notice{Code: code, Args: args}
+}
+
+func recordError(r *model.ActionResult, code string, a address, err error, args ...string) {
+	if reg.NeedsAdmin(a.path, err) {
+		code, args = "registry_access_denied", nil
+		r.NeedAdmin = true
+	}
+	if a.path != "" {
+		args = append([]string{a.String()}, args...)
+	}
+	n := notice(code, args...)
+	if err != nil {
+		n.Detail = err.Error()
+	}
+	r.Errors = append(r.Errors, n)
 }
 
 func (e *Engine) plan(req model.ApplyRequest) ([]*target, []string, []string, error) {
@@ -317,20 +331,20 @@ func (e *Engine) finish(r *model.ActionResult, mods []model.Mod, restart, fallba
 	}
 	if logon {
 		r.Restarted = "logon_required"
-		r.Logs = append(r.Logs, "部分设置需注销后重新登录才会生效")
+		r.Logs = append(r.Logs, notice("logon_required"))
 	}
 	if explorer && restart {
 		// Wails invokes bindings off the GUI thread; the platform operation is bounded.
 		if err := e.restartExplorer(); err != nil {
-			recordError(r, address{}, err)
+			recordError(r, "explorer_restart_failed", address{}, err)
 			return
 		}
 		if !logon {
 			r.Restarted = "explorer"
 		}
-		r.Logs = append(r.Logs, "已重启资源管理器")
+		r.Logs = append(r.Logs, notice("explorer_restarted"))
 	} else if explorer {
-		r.Logs = append(r.Logs, "部分设置需重启资源管理器或重新登录才会生效")
+		r.Logs = append(r.Logs, notice("explorer_restart_required"))
 	}
 }
 
@@ -340,9 +354,18 @@ func (e *Engine) log(r *model.ActionResult, action, id string, mods, reverted []
 	if restart == "logon_required" {
 		restart = "logon"
 	}
-	err := e.journal.Append(model.JournalEntry{TS: time.Now().Format(time.RFC3339Nano), Action: action, Snapshot: id, Mods: mods, Reverted: reverted, Restart: restart, Errors: r.Errors, Host: host, User: os.Getenv("USERNAME")})
+	// Old versions only display errors. Preserve diagnostics without storing translated prose.
+	legacy := make([]string, 0, len(r.Errors))
+	for _, issue := range r.Errors {
+		parts := append([]string{issue.Code}, issue.Args...)
+		if issue.Detail != "" {
+			parts = append(parts, issue.Detail)
+		}
+		legacy = append(legacy, strings.Join(parts, ": "))
+	}
+	err := e.journal.Append(model.JournalEntry{TS: time.Now().Format(time.RFC3339Nano), Action: action, Snapshot: id, Mods: mods, Reverted: reverted, Restart: restart, Errors: legacy, Issues: r.Errors, Host: host, User: os.Getenv("USERNAME")})
 	if err != nil {
-		recordError(r, address{}, err)
+		recordError(r, "journal_write_failed", address{}, err)
 	}
 	r.Success = len(r.Errors) == 0
 }

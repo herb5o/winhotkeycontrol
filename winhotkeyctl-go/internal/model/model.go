@@ -142,6 +142,7 @@ type JournalEntry struct {
 	Reverted []string `json:"reverted"`
 	Restart  string   `json:"restart"`
 	Errors   []string `json:"errors"`
+	Issues   []Notice `json:"issues,omitempty"` // structured errors; Errors is retained for legacy rows
 	Host     string   `json:"host"`
 	User     string   `json:"user"`
 }
@@ -205,14 +206,22 @@ type ApplyRequest struct {
 	DryRun          bool     `json:"dryRun"`
 }
 
+// Notice separates display text from the machine-readable operation result.
+// Args are positional data for Code; Detail is an untranslated diagnostic.
+type Notice struct {
+	Code   string   `json:"code"`
+	Args   []string `json:"args,omitempty"`
+	Detail string   `json:"detail,omitempty"`
+}
+
 type ActionResult struct {
 	Success        bool     `json:"success"`
 	SnapshotID     string   `json:"snapshotId,omitempty"`
 	Restarted      string   `json:"restarted"`
-	Errors         []string `json:"errors"`
+	Errors         []Notice `json:"errors"`
 	NeedAdmin      bool     `json:"needAdmin"`
-	PreviewChanges []string `json:"previewChanges,omitempty"`
-	Logs           []string `json:"logs"`
+	PreviewChanges []Notice `json:"previewChanges,omitempty"`
+	Logs           []Notice `json:"logs"`
 }
 
 const (

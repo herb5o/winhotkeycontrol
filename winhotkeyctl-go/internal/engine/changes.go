@@ -2,7 +2,7 @@ package engine
 
 import (
 	"encoding/json"
-	"fmt"
+	"errors"
 	"slices"
 	"strings"
 
@@ -28,6 +28,8 @@ type writeOrigin struct {
 	owner      *model.ValueOwner
 }
 
+var errValueChanged = errors.New("registry value changed before writing")
+
 // latestWrites follows only the latest recorded mutation of each address.
 // Failed rows leave the previous record in place; pending and legacy rows
 // prevent older records from being mistaken for the latest write.
@@ -42,7 +44,7 @@ func (e *Engine) latestWrites(targets []*target) (map[string]writeOrigin, error)
 		return nil, err
 	}
 	if len(issues) > 0 {
-		return nil, fmt.Errorf("无法核验设置原值：%w", issues[0])
+		return nil, issues[0]
 	}
 	for _, summary := range history {
 		if summary.RestoreStatus == "foreign" {
@@ -88,13 +90,13 @@ func (e *Engine) Apply(req model.ApplyRequest) model.ActionResult {
 	r := newResult()
 	targets, on, off, err := e.plan(req)
 	if err != nil {
-		recordError(&r, address{}, err)
+		recordError(&r, "invalid_request", address{}, err)
 		return r
 	}
 	for _, t := range targets {
 		t.before, err = e.read(t.address)
 		if err != nil {
-			recordError(&r, t.address, fmt.Errorf("read %s: %w", t.address, err))
+			recordError(&r, "registry_read_failed", t.address, err)
 		}
 	}
 	if len(r.Errors) > 0 {
@@ -102,7 +104,7 @@ func (e *Engine) Apply(req model.ApplyRequest) model.ActionResult {
 	}
 	origins, err := e.latestWrites(targets)
 	if err != nil {
-		recordError(&r, address{}, err)
+		recordError(&r, "history_check_failed", address{}, err)
 		return r
 	}
 	var changes []*target
@@ -114,7 +116,7 @@ func (e *Engine) Apply(req model.ApplyRequest) model.ActionResult {
 		case t.kind == "hotkeyChar":
 			current, err := t.before.hotkeys()
 			if err != nil {
-				recordError(&r, t.address, err)
+				recordError(&r, "invalid_registry_value", t.address, err)
 				continue
 			}
 			if next := changedHotkeys(current, t.chars); next != current {
@@ -138,12 +140,12 @@ func (e *Engine) Apply(req model.ApplyRequest) model.ActionResult {
 			t.afterOwner = &model.ValueOwner{ModIDs: t.modIDs, Original: original}
 		case t.before.equals(t.policy):
 			if !ownsValue(t.beforeOwner, off) {
-				r.Logs = append(r.Logs, fmt.Sprintf("%s：没有可核验的原值，保留当前设置", t.address))
+				r.Logs = append(r.Logs, notice("original_value_unverified", t.address.String()))
 				continue
 			}
 			t.after, err = fromState(t.beforeOwner.Original)
 			if err != nil {
-				recordError(&r, t.address, fmt.Errorf("%s: invalid original value: %w", t.address, err))
+				recordError(&r, "invalid_original_value", t.address, err)
 			}
 		}
 		if !t.before.equals(t.after) {
@@ -154,13 +156,13 @@ func (e *Engine) Apply(req model.ApplyRequest) model.ActionResult {
 		return r
 	}
 	if len(changes) == 0 {
-		r.Logs = append(r.Logs, "无实际改动")
+		r.Logs = append(r.Logs, notice("no_changes"))
 		r.Success = true
 		return r
 	}
 	if req.DryRun {
 		for _, t := range changes {
-			r.PreviewChanges = append(r.PreviewChanges, fmt.Sprintf("%s: %s → %s", t.address, t.before.formatted(), t.after.formatted()))
+			r.PreviewChanges = append(r.PreviewChanges, notice("value_diff", t.address.String(), t.before.formatted(), t.after.formatted()))
 		}
 		r.Success = true
 		return r
@@ -215,7 +217,7 @@ func (e *Engine) Undo(id string, restart bool) model.ActionResult {
 	if id == "" {
 		list, err := e.snaps.List()
 		if err != nil {
-			recordError(&r, address{}, err)
+			recordError(&r, "snapshot_list_failed", address{}, err)
 			return r
 		}
 		for _, s := range list {
@@ -225,17 +227,17 @@ func (e *Engine) Undo(id string, restart bool) model.ActionResult {
 			}
 		}
 		if id == "" {
-			recordError(&r, address{}, fmt.Errorf("no confirmed snapshots to restore"))
+			recordError(&r, "no_confirmed_snapshots", address{}, nil)
 			return r
 		}
 	}
 	saved, err := e.snaps.Load(id)
 	if err != nil {
-		recordError(&r, address{}, err)
+		recordError(&r, "snapshot_load_failed", address{}, err, id)
 		return r
 	}
 	if saved.Profile == "" || saved.Profile != e.snaps.Profile {
-		recordError(&r, address{}, fmt.Errorf("快照 %s 不属于可核验的当前 Windows 用户，不能安全回滚", id))
+		recordError(&r, "snapshot_profile_mismatch", address{}, nil, id)
 		return r
 	}
 	var changes []*target
@@ -245,7 +247,7 @@ func (e *Engine) Undo(id string, restart bool) model.ActionResult {
 		case model.WriteFailed:
 			continue
 		case model.WritePending:
-			r.Logs = append(r.Logs, fmt.Sprintf("跳过未确认写入：%s", address{row.Path, row.Name}))
+			r.Logs = append(r.Logs, notice("pending_write_skipped", (address{row.Path, row.Name}).String()))
 			continue
 		case model.WriteDone:
 			if row.After != nil {
@@ -253,32 +255,32 @@ func (e *Engine) Undo(id string, restart bool) model.ActionResult {
 			}
 			fallthrough
 		default:
-			recordError(&r, address{}, fmt.Errorf("快照 %s 没有可核验的写入记录，不能安全回滚", id))
+			recordError(&r, "snapshot_unverified", address{}, nil, id)
 			return r
 		}
 		path, err := reg.CanonicalPath(row.Path)
 		a := address{path, row.Name}
 		if err != nil || strings.ContainsRune(row.Name, 0) || seen[a.key()] || (row.Kind != "value" && row.Kind != "hotkeyChar") {
-			recordError(&r, a, fmt.Errorf("快照 %s 含无效或重复的注册表地址：%s", id, a))
+			recordError(&r, "snapshot_invalid_address", address{}, err, id, (address{row.Path, row.Name}).String())
 			return r
 		}
 		seen[a.key()] = true
 		current, err := e.read(a)
 		if err != nil {
-			recordError(&r, a, fmt.Errorf("read %s: %w", a, err))
+			recordError(&r, "registry_read_failed", a, err)
 			continue
 		}
 		restore, oldErr := fromState(model.RegistryState{Existed: row.Existed, Type: row.Type, Data: row.Data})
 		expected, newErr := fromState(*row.After)
 		if oldErr != nil || newErr != nil {
-			recordError(&r, a, fmt.Errorf("快照 %s 中的值无效：%s", id, a))
+			recordError(&r, "snapshot_invalid_value", a, errors.Join(oldErr, newErr), id)
 			continue
 		}
 		if current.equals(restore) {
 			continue
 		}
 		if !current.equals(expected) {
-			recordError(&r, a, fmt.Errorf("%s：现在的值为 %s，快照写入时为 %s；已保留当前设置", a, current.formatted(), expected.formatted()))
+			recordError(&r, "rollback_conflict", a, nil, current.formatted(), expected.formatted())
 			continue
 		}
 		changes = append(changes, &target{address: a, kind: row.Kind, before: current, after: restore, afterOwner: row.BeforeOwner, afterWriteID: &row.BeforeWriteID, modIDs: row.ModIDs})
@@ -288,18 +290,18 @@ func (e *Engine) Undo(id string, restart bool) model.ActionResult {
 	}
 	if len(changes) == 0 {
 		r.Success = true
-		r.Logs = append(r.Logs, "无实际改动")
+		r.Logs = append(r.Logs, notice("no_changes"))
 		return r
 	}
 	origins, err := e.latestWrites(changes)
 	if err != nil {
-		recordError(&r, address{}, err)
+		recordError(&r, "history_check_failed", address{}, err)
 		return r
 	}
 	for _, t := range changes {
 		origin := origins[t.address.key()]
 		if origin.snapshotID != id && origin.stateID != id {
-			recordError(&r, t.address, fmt.Errorf("%s：快照已不是当前写入记录，保留较新的设置", t.address))
+			recordError(&r, "rollback_newer_write", t.address, nil)
 			continue
 		}
 		t.beforeOwner, t.beforeWriteID = origin.owner, origin.stateID
@@ -320,7 +322,7 @@ func (e *Engine) Undo(id string, restart bool) model.ActionResult {
 // are never treated as successful writes; after-images guard future restores.
 func (e *Engine) writeChanges(r *model.ActionResult, tag string, changes []*target) (string, []*target) {
 	if e.snaps.Profile == "" {
-		recordError(r, address{}, fmt.Errorf("无法识别当前 Windows 用户，已取消写入"))
+		recordError(r, "profile_unavailable", address{}, nil)
 		return "", nil
 	}
 	backup := model.Snapshot{Tag: tag}
@@ -341,10 +343,10 @@ func (e *Engine) writeChanges(r *model.ActionResult, tag string, changes []*targ
 	}
 	backup, err := e.snaps.Save(backup)
 	if err != nil {
-		recordError(r, address{}, err)
+		recordError(r, "snapshot_save_failed", address{}, err)
 		return "", nil
 	}
-	r.Logs = append(r.Logs, "已保存快照 "+backup.SnapshotID)
+	r.Logs = append(r.Logs, notice("snapshot_saved", backup.SnapshotID))
 	var written []*target
 	for i, t := range changes {
 		a := t.address
@@ -352,7 +354,7 @@ func (e *Engine) writeChanges(r *model.ActionResult, tag string, changes []*targ
 		if err == nil {
 			switch {
 			case !live.equals(t.before):
-				err = fmt.Errorf("值在写入前已改变，保留当前设置")
+				err = errValueChanged
 			case t.after.exists:
 				err = e.store.SetValue(a.path, a.name, t.after.value)
 			default:
@@ -360,15 +362,19 @@ func (e *Engine) writeChanges(r *model.ActionResult, tag string, changes []*targ
 			}
 		}
 		if err != nil {
-			recordError(r, a, fmt.Errorf("write %s: %w", a, err))
+			if errors.Is(err, errValueChanged) {
+				recordError(r, "value_changed_before_write", a, nil)
+			} else {
+				recordError(r, "registry_write_failed", a, err)
+			}
 			backup.Values[i].WriteStatus = model.WriteFailed
 		} else {
 			backup.Values[i].WriteStatus = model.WriteDone
 			written = append(written, t)
-			r.Logs = append(r.Logs, fmt.Sprintf("%s → %s", a, t.after.formatted()))
+			r.Logs = append(r.Logs, notice("value_written", a.String(), t.after.formatted()))
 		}
 		if err := e.snaps.Update(backup); err != nil {
-			recordError(r, address{}, fmt.Errorf("无法记录快照 %s 的写入结果，已停止后续变更：%w", backup.SnapshotID, err))
+			recordError(r, "snapshot_update_failed", address{}, err, backup.SnapshotID)
 			break
 		}
 	}

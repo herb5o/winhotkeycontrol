@@ -2,7 +2,6 @@ package catalog
 
 import (
 	"bytes"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -53,11 +52,8 @@ func read(fsys fs.FS) (map[string]model.Mod, error) {
 		if err != nil {
 			return nil, err
 		}
-		var mod model.Mod
-		if err := json.Unmarshal(bytes.TrimPrefix(contents, []byte{0xef, 0xbb, 0xbf}), &mod); err != nil {
-			return nil, fmt.Errorf("%s: %w", name, err)
-		}
-		if err := validate(&mod); err != nil {
+		mod, err := decodeMod(bytes.TrimPrefix(contents, []byte{0xef, 0xbb, 0xbf}))
+		if err != nil {
 			return nil, fmt.Errorf("%s: %w", name, err)
 		}
 		id := strings.ToLower(mod.ID)

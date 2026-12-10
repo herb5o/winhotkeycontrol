@@ -36,7 +36,7 @@ func TestJournalApplyUndoState(t *testing.T) {
 
 func TestJournalLegacyAndMalformedRows(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "journal.jsonl")
-	data := "\xef\xbb\xbf" + `{"ts":"2026-12-05T14:00:00.1234567+08:00","action":"apply","snapshot":"old","mods":["a"],"reverted":[]}` + "\r\n\r\n{broken\r\n" +
+	data := "\xef\xbb\xbf" + `{"ts":"2026-12-05T14:00:00.1234567+08:00","action":"apply","snapshot":"old","mods":["a"],"reverted":[],"errors":["旧版错误"]}` + "\r\n\r\n{broken\r\n" +
 		`{"ts":"2026-12-05T14:00:01+08:00","action":"undo","snapshot":"old","mods":[],"reverted":["a"]}`
 	if err := os.WriteFile(path, []byte(data), 0600); err != nil {
 		t.Fatal(err)
@@ -48,5 +48,8 @@ func TestJournalLegacyAndMalformedRows(t *testing.T) {
 	entries, err := j.List(0)
 	if err != nil || len(entries) != 3 || entries[0].Snapshot != "new" || entries[1].Action != "undo" || entries[2].Snapshot != "old" {
 		t.Fatalf("legacy entries = %+v, %v", entries, err)
+	}
+	if got := entries[2]; len(got.Errors) != 1 || got.Errors[0] != "旧版错误" || len(got.Issues) != 0 {
+		t.Fatalf("legacy error text must remain readable: %+v", got)
 	}
 }

@@ -91,6 +91,14 @@ func (a *App) lockChanges() (func(), error) {
 	}, nil
 }
 
+func lockFailure(err error) model.ActionResult {
+	code := "operation_lock_failed"
+	if platform.IsOperationBusy(err) {
+		code = "operation_busy"
+	}
+	return model.ActionResult{Restarted: "none", Errors: []model.Notice{{Code: code, Detail: err.Error()}}}
+}
+
 func (a *App) ApplyMods(req model.ApplyRequest) (model.ActionResult, error) {
 	<-a.ready
 	if a.initErr != nil {
@@ -99,7 +107,7 @@ func (a *App) ApplyMods(req model.ApplyRequest) (model.ActionResult, error) {
 	if !req.DryRun {
 		release, err := a.lockChanges()
 		if err != nil {
-			return model.ActionResult{}, err
+			return lockFailure(err), nil
 		}
 		defer release()
 	}
@@ -121,7 +129,7 @@ func (a *App) UndoSnapshot(snapshotID string, restartExplorer bool) (model.Actio
 	}
 	release, err := a.lockChanges()
 	if err != nil {
-		return model.ActionResult{}, err
+		return lockFailure(err), nil
 	}
 	defer release()
 	return a.engine.Undo(snapshotID, restartExplorer), nil
@@ -180,13 +188,13 @@ func (a *App) OpenExternalURL(rawURL string) error {
 	return platform.Open(u.String())
 }
 
-func (a *App) RestartAsAdmin() error {
+func (a *App) RestartAsAdmin() *model.Notice {
 	<-a.ready
 	if platform.IsAdmin() {
-		return fmt.Errorf("程序已以管理员身份运行")
+		return &model.Notice{Code: "already_admin"}
 	}
 	if err := platform.RestartAsAdmin(); err != nil {
-		return err
+		return &model.Notice{Code: "admin_restart_failed", Detail: err.Error()}
 	}
 	runtime.Quit(a.ctx)
 	return nil

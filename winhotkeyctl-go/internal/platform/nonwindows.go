@@ -18,3 +18,4 @@ func ValidateRelaunch([]string) error    { return errUnsupported }
 func LockUserData() (func(), error)      { return nil, errUnsupported }
 func LockStorage(string) (func(), error) { return nil, errUnsupported }
 func RegistryProfile() string            { return runtime.GOOS }
+func IsOperationBusy(error) bool         { return false }

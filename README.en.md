@@ -42,6 +42,8 @@ Windows reserves many `Win+letter` combinations (such as `Win+S`, `Win+E`, `Win+
 - **Default**: Snapshots, `journal.jsonl`, and exported `report.html` are stored in `%LOCALAPPDATA%\winhotkeyctl\`.
 - **Portable Mode**: Place an empty file named `portable` next to `winhotkeyctl.exe` (or pass `--portable`) to store data in a local `.state\` directory.
 - **Custom Rules**: Place JSON files in a `mods\` folder next to `winhotkeyctl.exe` to override or extend built-in rules by `id` (see [winhotkeyctl-go/mods](winhotkeyctl-go/mods)).
+  - Field names are case-sensitive. Unknown or duplicate fields, and fields not allowed for the operation kind, cause catalog loading to fail. Errors identify the file; when the JSON syntax is valid, operation validation errors also identify the operation number.
+  - A `kind: "value"` operation must explicitly provide a string `name`. Only `"name": ""` targets the registry key’s `(Default)` value; missing or `null` names are rejected.
 
 ---
 

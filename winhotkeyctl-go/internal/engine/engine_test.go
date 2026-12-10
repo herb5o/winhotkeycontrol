@@ -78,8 +78,12 @@ func TestHotkeyApplyPreviewUndo(t *testing.T) {
 	req := model.ApplyRequest{EnableIDs: []string{"win-e-explorer", "win-h-voice"}, RestartExplorer: true, DryRun: true}
 	preview := e.Apply(req)
 	requireOK(t, preview)
-	if mem.writes != 0 || restarts != 0 || len(preview.PreviewChanges) != 1 || !strings.Contains(preview.PreviewChanges[0], `"bBbAaEH"`) {
+	if mem.writes != 0 || restarts != 0 || len(preview.PreviewChanges) != 1 {
 		t.Fatalf("invalid preview: %+v", preview)
+	}
+	diff := preview.PreviewChanges[0]
+	if diff.Code != "value_diff" || len(diff.Args) != 3 || diff.Args[0] != a.String() || diff.Args[2] != `"bBbAaEH" (String)` {
+		t.Fatalf("wrong preview notice: %+v", diff)
 	}
 	if _, err := os.Stat(e.snaps.Dir); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("preview created snapshot storage: %v", err)
@@ -122,6 +126,17 @@ func TestPolicyDeniedNeedsAdmin(t *testing.T) {
 	r := e.Apply(model.ApplyRequest{EnableIDs: []string{"no-win-keys"}})
 	if r.Success || !r.NeedAdmin || r.SnapshotID == "" || len(r.Errors) != 1 {
 		t.Fatalf("denial not classified: %+v", r)
+	}
+	issue := r.Errors[0]
+	if issue.Code != "registry_access_denied" || len(issue.Args) != 1 || issue.Args[0] != noWinKeysAddress.String() || issue.Detail != windows.ERROR_ACCESS_DENIED.Error() {
+		t.Fatalf("wrong denial notice: %+v", issue)
+	}
+	entries, err := e.ListJournal(1)
+	if err != nil || len(entries) != 1 || len(entries[0].Issues) != 1 || entries[0].Issues[0].Code != issue.Code || entries[0].Issues[0].Detail != issue.Detail {
+		t.Fatalf("denial detail not persisted: %+v, %v", entries, err)
+	}
+	if fallback := entries[0].Errors; len(fallback) != 1 || !strings.Contains(fallback[0], issue.Detail) {
+		t.Fatalf("missing diagnostic for legacy journal readers: %v", fallback)
 	}
 }
 
@@ -261,6 +276,9 @@ func TestUndoKeepsUntouchedValuesAndRejectsConflicts(t *testing.T) {
 	if undo.Success || len(undo.Errors) == 0 || mem.writes != writes {
 		t.Fatalf("conflicting rollback must not write anything: %+v", undo)
 	}
+	if issue := undo.Errors[0]; issue.Code != "rollback_conflict" || len(issue.Args) != 3 || issue.Args[0] != hotkeysAddress.String() || issue.Detail != "" {
+		t.Fatalf("wrong conflict notice: %+v", issue)
+	}
 }
 
 func TestRollbackSkipsFailedWrites(t *testing.T) {
@@ -361,7 +379,7 @@ func TestUndoRecoversConfirmedRowsAfterInterruption(t *testing.T) {
 	}
 	undo := e.Undo(r.SnapshotID, false)
 	requireOK(t, undo)
-	if mem.writes != 3 || !strings.Contains(strings.Join(undo.Logs, "\n"), "ms-officeapp") {
+	if mem.writes != 3 || len(undo.Logs) == 0 || undo.Logs[0].Code != "pending_write_skipped" || len(undo.Logs[0].Args) != 1 || !strings.Contains(undo.Logs[0].Args[0], "ms-officeapp") {
 		t.Fatalf("pending row was not skipped and reported: %+v", undo)
 	}
 }

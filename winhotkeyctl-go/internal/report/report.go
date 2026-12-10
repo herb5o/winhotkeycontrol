@@ -109,7 +109,7 @@ tr:last-child td{border-bottom:none}
 </tbody></table></div>
 <h2>操作账本</h2>
 <div class="tbl"><table><thead><tr><th>时间</th><th>动作</th><th>快照</th><th>启用</th><th>还原</th><th>重启</th><th>错误</th><th>主机</th><th>用户</th></tr></thead><tbody>
-{{range .Entries}}<tr><td>{{.TS}}</td><td>{{actionText .Action}}</td><td><code>{{.Snapshot}}</code></td><td>{{join .Mods}}</td><td>{{join .Reverted}}</td><td>{{.Restart}}</td><td>{{join .Errors}}</td><td>{{.Host}}</td><td>{{.User}}</td></tr>{{else}}<tr><td colspan="9">无条目</td></tr>{{end}}
+{{range .Entries}}<tr><td>{{.TS}}</td><td>{{actionText .Action}}</td><td><code>{{.Snapshot}}</code></td><td>{{join .Mods}}</td><td>{{join .Reverted}}</td><td>{{.Restart}}</td><td>{{if .Issues}}{{range .Issues}}<code>{{.Code}}</code>{{if .Args}}: {{join .Args}}{{end}}{{with .Detail}}<br>{{.}}{{end}}<br>{{end}}{{else}}{{join .Errors}}{{end}}</td><td>{{.Host}}</td><td>{{.User}}</td></tr>{{else}}<tr><td colspan="9">无条目</td></tr>{{end}}
 </tbody></table></div></div></body></html>`))
 
 func Write(path string, overview model.Overview, entries []model.JournalEntry) error {

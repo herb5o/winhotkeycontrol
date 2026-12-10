@@ -42,6 +42,8 @@ Windows 默认占用了许多 `Win+字母` 组合键（如 `Win+S`、`Win+E`、`
 - **默认位置**：快照、操作账本 `journal.jsonl` 与导出的 `report.html` 保存在 `%LOCALAPPDATA%\winhotkeyctl\`。
 - **便携模式**：在 `winhotkeyctl.exe` 同级创建一个名为 `portable` 的空文件，或以 `--portable` 参数启动，数据将保存在同级 `.state\` 目录中。
 - **自定义规则**：在 `winhotkeyctl.exe` 同级创建 `mods\` 目录并放入 JSON 文件，可按 `id` 覆盖或追加规则（格式参考 [winhotkeyctl-go/mods](winhotkeyctl-go/mods)）。
+  - 字段名区分大小写；未知字段、重复字段和不适用于该操作类型的字段会让规则加载失败。报错会指出文件名；若 JSON 语法正确但操作字段未通过校验，还会标出是第几个操作。
+  - `kind: "value"` 必须显式提供字符串 `name`。只有 `"name": ""` 才表示注册表项的 `(Default)` 值；省略或写 `null` 都会报错。
 
 ---
 

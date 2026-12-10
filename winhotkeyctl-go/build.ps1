@@ -37,6 +37,7 @@ try {
     Push-Location -LiteralPath 'frontend'
     try {
         Invoke-Checked $npm @('ci')
+        Invoke-Checked $npm @('test')
         Invoke-Checked $npm @('run', 'build')
     } finally {
         Pop-Location

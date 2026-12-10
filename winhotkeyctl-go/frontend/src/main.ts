@@ -1,4 +1,5 @@
 import './style.css'
+import { formatActionNotice } from './actionMessages'
 import {
   ApplyMods,
   GenerateAndOpenReport,
@@ -318,14 +319,14 @@ function showActionDialog(title: string, result: ActionResult, dryRun = false) {
   const diffs = result.previewChanges ?? []
   if (diffs.length) {
     const wrap = el('div', 'diff-list')
-    diffs.forEach((d) => wrap.append(el('div', 'diff-row', d)))
+    diffs.forEach((d) => wrap.append(el('div', 'diff-row', formatActionNotice(d, currentLang))))
     nodes.push(wrap)
   }
 
   const logs = result.logs ?? []
   if (logs.length) {
     const wrap = el('div', 'diff-list')
-    logs.forEach((l) => wrap.append(el('div', 'diff-row', l)))
+    logs.forEach((l) => wrap.append(el('div', 'diff-row', formatActionNotice(l, currentLang))))
     nodes.push(wrap)
   }
 
@@ -334,7 +335,7 @@ function showActionDialog(title: string, result: ActionResult, dryRun = false) {
     const box = el('div', 'alert alert-warn')
     box.append(el('strong', '', L.actionErrorTitle))
     const ul = el('ul')
-    errs.forEach((err) => ul.append(el('li', '', err)))
+    errs.forEach((err) => ul.append(el('li', '', formatActionNotice(err, currentLang))))
     box.append(ul)
     nodes.push(box)
   }
@@ -808,9 +809,8 @@ function renderHistoryView() {
       ;(e.reverted ?? []).forEach((m) => tags.append(el('span', 'pill pill-warn pill-mono', `↺ ${m}`)))
       if (tags.childElementCount) card.append(tags)
 
-      if (e.errors?.length) {
-        card.append(el('p', 'muted-text', `${L.journalErrLabel}${e.errors.join('；')}`))
-      }
+      const errors = e.issues?.length ? e.issues.map((issue) => formatActionNotice(issue, currentLang)) : e.errors ?? []
+      if (errors.length) card.append(el('p', 'muted-text', `${L.journalErrLabel}${errors.join(' · ')}`))
       return card
     }))
   }
@@ -938,7 +938,8 @@ async function triggerAdminRestart() {
   const ok = await askConfirm(L.confirmAdminTitle, [L.confirmAdminLine1, L.confirmAdminLine2])
   if (!ok) return
   await runTask(async () => {
-    await RestartAsAdmin()
+    const issue = await RestartAsAdmin()
+    if (issue) pushToast(formatActionNotice(issue, currentLang), 'bad')
   })
 }
 
