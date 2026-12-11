@@ -96,3 +96,51 @@ func assertShortcut(t *testing.T, scan model.ShortcutScan, ch byte, want string)
 		t.Fatalf("Win+%c = %+v, want %s", ch, row, want)
 	}
 }
+
+func TestOverviewDetectsRulesOutsideAZScan(t *testing.T) {
+	e, mem := fixture(t)
+	ids := []string{
+		"no-win-keys", "prtscn-snipping", "win-alt-g-gamedvr", "win-ctrl-c-colorfilter",
+		"win-ctrl-enter-narrator", "win-office-key", "win-plus-magnifier", "win-shift-s-snipping",
+	}
+	scanned := make(map[string]bool)
+	for _, row := range e.ScanShortcutStatus().Shortcuts {
+		scanned[strings.ToUpper(row.Key)] = true
+	}
+	assertViews := func(defaultStatus string, exceptions map[string]string) {
+		t.Helper()
+		ov, err := e.Overview()
+		if err != nil {
+			t.Fatal(err)
+		}
+		views := make(map[string]model.ModView)
+		for _, view := range ov.Mods {
+			views[view.ID] = view
+		}
+		for _, id := range ids {
+			view := views[id]
+			want := defaultStatus
+			if status, ok := exceptions[id]; ok {
+				want = status
+			}
+			if scanned[strings.ToUpper(view.KeyLabel)] || len(view.Ops) == 0 || view.Status != want {
+				t.Errorf("%s: expected %s from the rule outside A–Z, got %+v", id, want, view)
+			}
+		}
+	}
+
+	assertViews("disabled", nil) // Absent values are readable but do not match.
+	for _, id := range ids {
+		for _, op := range e.byID[id].Ops {
+			mem.values[addressOf(op).key()] = model.Value{Type: op.Type, Data: op.Data}
+		}
+	}
+	assertViews("enabled", nil)
+
+	delete(mem.values, addressOf(e.byID["win-alt-g-gamedvr"].Ops[0]).key())
+	mem.readErrors = map[string]error{addressOf(e.byID["prtscn-snipping"].Ops[0]).key(): errors.New("test read failure")}
+	assertViews("enabled", map[string]string{"win-alt-g-gamedvr": "partial", "prtscn-snipping": "unknown"})
+	if mem.writes != 0 {
+		t.Fatalf("detection wrote %d registry values", mem.writes)
+	}
+}

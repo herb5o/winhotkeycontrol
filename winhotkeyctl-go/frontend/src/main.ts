@@ -20,6 +20,7 @@ import {
   translateOpDetail,
   translateScanReason,
 } from './i18n'
+import { resolveModStatus, resolveScanStatus, type DetectionStatus } from './shortcutDetection'
 
 type Overview = Awaited<ReturnType<typeof GetOverview>>
 type Mod = Overview['mods'][number]
@@ -31,7 +32,6 @@ type ShortcutState = ShortcutScan['shortcuts'][number]
 
 type TabName = 'mods' | 'history' | 'settings'
 type FilterName = 'all' | 'blocked' | 'active' | 'policy' | 'az'
-type LiveStatus = 'blocked' | 'restricted' | 'active' | 'unknown'
 type BatchDirection = 'enable' | 'disable'
 type DataSection = 'overview' | 'scan' | 'snapshots' | 'journal'
 
@@ -42,7 +42,7 @@ interface UnifiedItem {
   desc: string
   mod: Mod | null
   scan: ShortcutState | null
-  liveStatus: LiveStatus
+  liveStatus: DetectionStatus
   policy: boolean
 }
 
@@ -410,14 +410,7 @@ function modMapByKey(): Map<string, Mod> {
   return map
 }
 
-function resolveScanStatus(scan: ShortcutState | null): LiveStatus {
-  if (!scan || scan.status === 'unknown') return 'unknown'
-  if (scan.status === 'blocked') return 'blocked'
-  if (scan.status === 'restricted') return 'restricted'
-  return scan.status === 'clear' ? 'active' : 'unknown'
-}
-
-function statusDisplay(status: LiveStatus): { text: string; pillClass: string; dotClass: string } {
+function statusDisplay(status: DetectionStatus): { text: string; pillClass: string; dotClass: string } {
   const L = t()
   switch (status) {
     case 'blocked':
@@ -426,6 +419,14 @@ function statusDisplay(status: LiveStatus): { text: string; pillClass: string; d
       return { text: L.statusRestricted, pillClass: 'pill-warn', dotClass: 'is-partial' }
     case 'unknown':
       return { text: L.statusUnknown, pillClass: 'pill-bad', dotClass: '' }
+    case 'rule-matched':
+      return { text: L.ruleConfigured, pillClass: 'pill-ok', dotClass: 'is-enabled' }
+    case 'rule-partial':
+      return { text: L.statusPartial, pillClass: 'pill-warn', dotClass: 'is-partial' }
+    case 'rule-unmatched':
+      return { text: L.ruleNotConfigured, pillClass: '', dotClass: '' }
+    case 'rule-unreadable':
+      return { text: L.ruleUnknown, pillClass: 'pill-bad', dotClass: '' }
     default:
       return { text: L.statusActive, pillClass: '', dotClass: '' }
   }
@@ -476,7 +477,7 @@ function buildUnifiedItems(): UnifiedItem[] {
       desc: loc.desc,
       mod: m,
       scan,
-      liveStatus: resolveScanStatus(scan),
+      liveStatus: resolveModStatus(scan, m.status),
       policy: isPolicyMod(m),
     }
   })
@@ -522,11 +523,11 @@ function renderTopAndTelemetry() {
 
   const mods = overviewData?.mods ?? []
   const sMap = scanMapByKey()
-  const statuses = mods.map((m) => resolveScanStatus(sMap.get(m.keyLabel.toUpperCase()) ?? null))
+  const statuses = mods.map((m) => resolveModStatus(sMap.get(m.keyLabel.toUpperCase()) ?? null, m.status))
   const blockedModCount = statuses.filter((st) => st === 'blocked' || st === 'restricted').length
   const activeModCount = statuses.filter((st) => st === 'active').length
 
-  byID('tabModsCount').textContent = loadErrors.overview ? '—' : `${blockedModCount}/${mods.length}`
+  byID('tabModsCount').textContent = loadErrors.overview ? '—' : String(mods.length)
   byID('tabSnapCount').textContent = loadErrors.snapshots ? '—' : String(snapshotsData.length)
   byID('cntAll').textContent = String(mods.length)
   byID('cntBlocked').textContent = String(blockedModCount)
@@ -597,7 +598,7 @@ function renderModList() {
 
     const text = el('div', 'mod-row-text')
     const titleSpan = el('span', 'mod-row-title', it.title)
-    const subtitle = it.mod ? `${it.mod.id} · ${ruleStatusText(it.mod)}` : it.keyLabel
+    const subtitle = itemSubtitle(it)
     text.append(titleSpan, el('span', 'mod-row-id', subtitle))
 
     const statusPill = el('span', `pill ${disp.pillClass}`, disp.text)
@@ -613,6 +614,11 @@ function renderModList() {
 
   listEl.replaceChildren(...warning, ...rows)
   updateBatchButtons()
+}
+
+function itemSubtitle(item: UnifiedItem): string {
+  if (!item.mod) return item.keyLabel
+  return item.scan ? `${item.mod.id} · ${ruleStatusText(item.mod)}` : item.mod.id
 }
 
 function ruleStatusText(mod: Mod): string {
@@ -661,7 +667,7 @@ function renderDetail() {
   keycap.className = `keycap keycap-lg ${item.liveStatus === 'blocked' ? 'is-on' : ''}`
 
   byID('detailTitle').textContent = item.title
-  byID('detailId').textContent = item.mod ? `${item.mod.id} · ${ruleStatusText(item.mod)}` : item.keyLabel
+  byID('detailId').textContent = itemSubtitle(item)
 
   const disp = statusDisplay(item.liveStatus)
   const stPill = byID('detailStatusPill')
